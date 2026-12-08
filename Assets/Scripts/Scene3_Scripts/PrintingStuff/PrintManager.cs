@@ -9,7 +9,7 @@ using UnityEngine;
 public class PrintManager : MonoBehaviour
 {
     //Script references
-    [SerializeField] Scene3Manager Scene3ManagerScript;
+    [SerializeField] public Scene3Manager Scene3ManagerScript;
     [SerializeField] Scene3Backend Scene3BackendScript;
     [SerializeField] HomePage HomePageScript;
     [SerializeField] public QueueManager QueueManagerScript;
@@ -162,16 +162,19 @@ public class PrintManager : MonoBehaviour
     // stationery's approved-printer list changes mid-session.
     public void RefreshWorkersFromApprovedPrinters()
     {
-        //--------------------------------------------------
+        //-------------------------------------------------------------------
         // Preserve the current working/non-working state.
         //
         // This is important because RefreshWorkersFromApprovedPrinters()
-        // should NOT automatically JumpStart a printer that the operator
-        // intentionally disabled.
-        //--------------------------------------------------
+        // should NOT automatically JumpStart a printer that 
+        // the operator intentionally disabled.
+        //
+        // In simple language, we are making a dictionary, in which the
+        // the keys will represent the Printers / Workers, and their 
+        // respective values will represent their working state.
+        //-------------------------------------------------------------------
 
-        Dictionary<string, bool> PreviousWorkingStates =
-            new Dictionary<string, bool>();
+        Dictionary<string, bool> PreviousWorkingStates = new Dictionary<string, bool>();
 
         foreach (PrinterWorker ExistingWorker in Workers)
         {
@@ -189,9 +192,9 @@ public class PrintManager : MonoBehaviour
         }
 
 
-        //--------------------------------------------------
-        // Rebuild workers.
-        //--------------------------------------------------
+        //-----------------------------------------------------
+        // Rebuild workers using the dictionary formed above.
+        //-----------------------------------------------------
 
         Workers.Clear();
 
@@ -230,7 +233,8 @@ public class PrintManager : MonoBehaviour
 
             if
             (
-                !string.IsNullOrEmpty(Key) &&
+                !string.IsNullOrEmpty(Key) 
+                &&
                 PreviousWorkingStates.TryGetValue
                 (
                     Key,
@@ -244,8 +248,7 @@ public class PrintManager : MonoBehaviour
             }
             else
             {
-                Worker.WorkedLastTime =
-                    true;
+                Worker.WorkedLastTime = true;
             }
 
             Workers.Add(Worker);

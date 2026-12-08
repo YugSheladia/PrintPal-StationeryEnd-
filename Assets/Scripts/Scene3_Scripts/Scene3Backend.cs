@@ -2652,8 +2652,6 @@ public class Scene3Backend : MonoBehaviour
 
     IEnumerator Coroutine_CheckForNewOrders()
     {
-        //Debug.Log("Inside Coroutine_CheckForNewOrders()");
-
         IsPollingOrders = true;
 
         try
@@ -2669,6 +2667,7 @@ public class Scene3Backend : MonoBehaviour
                 )
             );
 
+            //In case we are unsuccesful in GetPendingOrders().
             if (!Success)
             {
                 Scene3ManagerScript.DisableAllPanels();
@@ -2680,8 +2679,6 @@ public class Scene3Backend : MonoBehaviour
             }
 
             //Important !!!
-
-            //Debug.Log("The sequence of orders are = ");
 
             foreach (OrderSummary Order in ConfirmedOrders.Orders)
             {

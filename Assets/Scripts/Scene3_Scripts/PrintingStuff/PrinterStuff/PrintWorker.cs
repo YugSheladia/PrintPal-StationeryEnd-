@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Networking;
+using static Printer;
 using static Scene3Backend;
 
 
@@ -30,6 +31,7 @@ public class PrinterWorker
     //Reference to important Scripts =
     readonly PrintManager Manager;
     readonly Scene3Backend Scene3BackendScript;
+
 
 
 
@@ -1297,7 +1299,7 @@ public class PrinterWorker
     {
         Printer.PagesLeft = PagesLeft;
 
-        Printer.Update_PagesLeftIndicator();
+        Update_PagesLeftIndicator();
 
         Manager.QueueManagerScript.RefreshQueuedOrders();
     }
@@ -1403,5 +1405,74 @@ public class PrinterWorker
     public void TryStartNextJob()
     {
         StartNextJob();
+    }
+
+
+
+
+
+
+
+    //============================================================================================================
+    //This function checks the PagesLeft / PageCapacity * 100, and sets the PagesLeft_Indicator accordingly.
+
+    //This function is called -
+    //1. After every RefreshUI().
+    //2. After a PrintWorker.PrintDocument() -> PagesLeft_UpdationProcess() -> ... -> UpdatePagesLocally().
+    //3. After everytime a user clicks on Queue button in HomePage.
+    //============================================================================================================
+    public void Update_PagesLeftIndicator()
+    {
+        int PagesLeft = Printer.PagesLeft;
+        int PageCapacity = Printer.PageCapacity;
+
+        float PagesLeft_Percentage = (float)PagesLeft / PageCapacity * 100;
+
+        if (PagesLeft_Percentage < 10)
+        {
+            if (Printer.PagesLeft_IndicatorEnum != PagesLeft_Indicator.Caution)
+            {
+                Printer.PagesLeft_IndicatorEnum = PagesLeft_Indicator.Caution;
+
+                Manager.Scene3ManagerScript.GenerateNotification
+                (
+                    Notification_Manager.NotificationType.Caution, 
+                    "Caution : " + Printer.Name + "'s paper supply is critically low."
+                );
+            }
+        }
+        else if (PagesLeft_Percentage < 33)
+        {
+            if (Printer.PagesLeft_IndicatorEnum != PagesLeft_Indicator.Low)
+            {
+                Printer.PagesLeft_IndicatorEnum = PagesLeft_Indicator.Low;
+
+                Manager.Scene3ManagerScript.GenerateNotification
+                (
+                    Notification_Manager.NotificationType.LowPages,
+                    Printer.Name + "'s paper supply is low."
+                );
+            }
+        }
+        else if (PagesLeft_Percentage < 66)
+        {
+            if (Printer.PagesLeft_IndicatorEnum != PagesLeft_Indicator.Medium)
+            {
+                Printer.PagesLeft_IndicatorEnum = PagesLeft_Indicator.Medium;
+            }
+        }
+        else
+        {
+            Printer.PagesLeft_IndicatorEnum = PagesLeft_Indicator.High;
+        }
+    }
+
+
+    //To refil PagesLeft, i.e. PagesLeft = PageCapacity
+    public void RefillPagesTo_PageCapacity()
+    {
+        Printer.PagesLeft = Printer.PageCapacity;
+
+        Debug.Log("Pages in Printer : " + Printer.Name + " have been refilled.");
     }
 }

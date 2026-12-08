@@ -168,15 +168,8 @@ public class HomePage : MonoBehaviour
 
 
 
-
-
-
-
     //Exclamation mark on Queue button if any printer is in Caution.
     [SerializeField] GameObject Exclamation_ForPagesLeft;
-
-
-
 
 
 
@@ -261,7 +254,7 @@ public class HomePage : MonoBehaviour
 
 
     //==============================================
-    //Statioonery Operational button stuff =
+    //Stationery Operational button stuff =
     //==============================================
 
     //Called when a user clicks on Open Stationery button.
@@ -778,11 +771,13 @@ public class HomePage : MonoBehaviour
         foreach (PrinterWorker Worker in PrintManagerScript.Workers)
         {
             //Refreshing PagesLeft_Indicator of the printer after every refresh.
-            Worker.Printer.Update_PagesLeftIndicator();
+            Worker.Update_PagesLeftIndicator();
 
             if (Worker.Printer.PagesLeft_IndicatorEnum == Printer.PagesLeft_Indicator.Caution)
             {
                 Exclamation_ForPagesLeft.SetActive(true);
+
+                //Call the PopUp creation here.
 
                 return;
             }
@@ -790,6 +785,10 @@ public class HomePage : MonoBehaviour
 
         Exclamation_ForPagesLeft.SetActive(false);
     }
+
+
+
+
 
 
 
@@ -839,10 +838,12 @@ public class HomePage : MonoBehaviour
     //Queue button.
     public void ClickedQueueButton()
     {
+        Debug.Log("Clicked Queue button");
+
         //This is a case where 0 printers have been selected.
         if (Script1.SelectedPrinters.Count <= 0)
         {
-            Debug.Log("No printer has been selected!");
+            //Debug.Log("No printer has been selected!");
 
             Scene3ManagerScript.MessageText.text = "No printers have been selected\n Click on Select new printers in Settings.";
             Scene3ManagerScript.EnableMessagePanel();
@@ -854,8 +855,8 @@ public class HomePage : MonoBehaviour
         Scene3ManagerScript.EnableQueuePage();
         QueueManagerScript.RefreshQueuedOrders();
 
-        Scene3ManagerScript.DisableAllPanels();
-        Scene3ManagerScript.EnableQueuePage();
+        //Scene3ManagerScript.DisableAllPanels();
+        //Scene3ManagerScript.EnableQueuePage();
     }
 
 

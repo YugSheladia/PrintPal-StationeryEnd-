@@ -12,7 +12,9 @@ public class Scene3Manager : MonoBehaviour
     //Script references =    
     [SerializeField] Scene3Backend Scene3BackendScript;
 
-    [SerializeField] HomePage HomePageScript;
+    [SerializeField] public HomePage HomePageScript;
+
+    [SerializeField] Notification_Manager Notification_ManagerScript;
 
 
 
@@ -224,5 +226,32 @@ public class Scene3Manager : MonoBehaviour
                 EnableMessagePanel();
             }
         }));
+    }
+
+
+
+
+
+
+
+
+
+
+    //This is a function which can be called from anywhere on Scene3, and is used to start the process of Notification generation.
+    public void GenerateNotification(Notification_Manager.NotificationType notificationType)
+    {
+        Notification_Details notification_Details = new Notification_Details(notificationType);
+        
+        Notification_ManagerScript.Enqueue(notification_Details);
+    }
+
+    //This is a function which can be called from anywhere on Scene3, and is used to start the process of Notification generation.
+    public void GenerateNotification(Notification_Manager.NotificationType notificationType, string NotificationMessage)
+    {
+        //Debug.Log("Custom Notification Message" + NotificationMessage);
+
+        Notification_Details notification_Details = new Notification_Details(notificationType, NotificationMessage);
+
+        Notification_ManagerScript.Enqueue(notification_Details);
     }
 }

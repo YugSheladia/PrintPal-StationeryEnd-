@@ -33,6 +33,12 @@ public class Printer
     public bool IsOnline;
     public bool IsBusy;
 
+
+
+
+
+
+
     // Stationery settings
     public bool AutomaticPrinting;
 
@@ -47,6 +53,11 @@ public class Printer
 
     //Speed of printing ( PagesPerMinute ~ PPM )
     public int PPM;
+
+
+
+
+
 
 
 
@@ -67,41 +78,6 @@ public class Printer
 
 
 
-    //This function checks the PagesLeft / PageCapacity * 100, and sets the PagesLeft_Indicator accordingly.
-    //This function is called -
-    //1. After every RefreshUI().
-    //2. After a PrintWorker.PrintDocument() -> PagesLeft_UpdationProcess() -> ... -> UpdatePagesLocally().
-    //3. After everytime a user clicks on Queue button in HomePage.
-    public void Update_PagesLeftIndicator()
-    {
-        float PagesLeft_Percentage = (float)PagesLeft / PageCapacity * 100;
-
-        //Debug.Log("PagesLeft    = " + PagesLeft);
-        //Debug.Log("PageCapacity = " + PageCapacity);
-        //Debug.Log("PagesLeftPercentage = " + PagesLeft_Percentage);
-
-
-        if (PagesLeft_Percentage < 10)
-        {
-            PagesLeft_IndicatorEnum = PagesLeft_Indicator.Caution;
-            return;
-        }
-        if (PagesLeft_Percentage < 33)
-        {
-            PagesLeft_IndicatorEnum = PagesLeft_Indicator.Low;
-            return;
-        }
-        if (PagesLeft_Percentage < 66)
-        {
-            PagesLeft_IndicatorEnum = PagesLeft_Indicator.Medium;
-            return;
-        }
-
-        PagesLeft_IndicatorEnum = PagesLeft_Indicator.High;
-    }
-
-
-
 
 
     //This function prints all the details of the printer.
@@ -119,18 +95,5 @@ public class Printer
             "\nPageCapacity = "                 + PageCapacity +
             "\nPagesLeft = "                    + PagesLeft +
             "\nPagesLeft_Indicator = "          + PagesLeft_IndicatorEnum.ToString());
-    }
-
-
-
-
-
-
-    //To refil PagesLeft, i.e. PagesLeft = Page
-    public void RefillPagesTo_PageCapacity()
-    {
-        PagesLeft = PageCapacity;
-
-        Debug.Log("Pages in Printer : " + Name + " have been refilled.");
     }
 }

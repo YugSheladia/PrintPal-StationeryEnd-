@@ -35,7 +35,10 @@ public class QueueManager : MonoBehaviour
 
 
     //=====================================================================================================================
-    //flow = RefreshQueuedOrders -> CreatePrinterQueuePanels() -> CreatePrinterQueuePanel() + Update_PagesLeftIndicator
+    //flow = RefreshQueuedOrders -> CreatePrinterQueuePanels() -> CreatePrinterQueuePanel() -> CreatePrinterQueuePanels()
+    //       -> CreateQueuedOrders() -> CreateQueuedOrder() -> QueuedOrder_Script.UpdateUI().
+    //       +
+    //       -> PrinterQueuePanel_Script.UpdateUI() -> UpdatePagesLeftIndicator()
     //=====================================================================================================================
 
     //This function is called to refresh all Queues in QueueManager page every time an order is Queued, Unqueued,
@@ -69,8 +72,8 @@ public class QueueManager : MonoBehaviour
             CreatePrinterQueuePanels();
 
 
-            Scene3ManagerScript.DisableQueuePage();
-            Scene3ManagerScript.EnableQueuePage();
+            //Scene3ManagerScript.DisableQueuePage();
+            //Scene3ManagerScript.EnableQueuePage();
         }
     }
 

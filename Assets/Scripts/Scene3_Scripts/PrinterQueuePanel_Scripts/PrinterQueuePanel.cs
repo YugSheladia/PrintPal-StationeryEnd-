@@ -215,7 +215,7 @@ public class PrinterQueuePanel : MonoBehaviour
     {
         //Calling Update_PagesLeftIndicator again ( after calling it in PrintWorker.UpdatePagesLocally ).
         //This is because UpdatePagesLocally is called only after printing a docuemnt, but when a user just logs in, we need to update the PagesLeftIndicator.
-        Worker.Printer.Update_PagesLeftIndicator();
+        Worker.Update_PagesLeftIndicator();
 
 
         //This disables all indicator panels to start fresh.
@@ -326,7 +326,7 @@ public class PrinterQueuePanel : MonoBehaviour
                     {
                         //Debug.Log("Printer refilled.");
 
-                        Worker.Printer.RefillPagesTo_PageCapacity();
+                        Worker.RefillPagesTo_PageCapacity();
 
                         UpdateUI();
                     }
