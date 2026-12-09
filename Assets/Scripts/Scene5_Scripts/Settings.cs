@@ -15,6 +15,8 @@ public class Settings : MonoBehaviour
     [SerializeField] ViewPrinters ViewPrintersScript;
     [SerializeField] UpdatePrinters UpdatePrintersScript;
 
+    [SerializeField] PrintPrices PrintPricesScript;
+
 
 
 
@@ -108,5 +110,18 @@ public class Settings : MonoBehaviour
                 }
             }
         );
+    }
+
+
+
+
+
+    //Clicked Print prices button.
+    public void ClickedPrintPrices()
+    {
+        Scene5ManagerScript.EnableInvisiblePanel();
+
+        //This function retrives the stationery's print prices.
+        PrintPricesScript.Retrieve_Prices();
     }
 }

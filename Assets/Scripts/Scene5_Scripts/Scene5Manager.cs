@@ -20,6 +20,7 @@ public class Scene5Manager : MonoBehaviour
     [SerializeField] private GameObject SettingsPanel;
     [SerializeField] private GameObject ViewPrintersPanel;
     [SerializeField] private GameObject UpdatePrintersPanel;
+    [SerializeField] private GameObject PrintPricesPanel;
 
     [SerializeField] private GameObject InvisiblePanel;
     [SerializeField] private GameObject MessagePanel;
@@ -55,6 +56,7 @@ public class Scene5Manager : MonoBehaviour
         DisableSettingsPanel();
         DisableViewPrintersPanel();
         DisableUpdatePrintersPanel();
+        DisablePrintPricesPanel();
 
         DisableMessagePanel();
     }
@@ -85,6 +87,18 @@ public class Scene5Manager : MonoBehaviour
     {
         UpdatePrintersPanel.SetActive(false);
     }
+    public void EnablePrintPricesPanel()
+    {
+        PrintPricesPanel.SetActive(true);
+    }
+    public void DisablePrintPricesPanel()
+    {
+        PrintPricesPanel.SetActive(false);
+    }
+
+
+
+
     public void EnableInvisiblePanel()
     {
         InvisiblePanel.SetActive(true);

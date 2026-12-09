@@ -14,12 +14,10 @@ public class Scene5Backend : MonoBehaviour
 {
     //Script references =
     [SerializeField] Scene5Manager Scene5ManagerScript;
-
-
-
     
     //Server URL =
     public string ServerURL = "http://localhost:3000";
+
 
 
 
@@ -84,7 +82,6 @@ public class Scene5Backend : MonoBehaviour
             OnComplete?.Invoke(Response.printers);
         }
     }
-
 
 
 
@@ -186,9 +183,7 @@ public class Scene5Backend : MonoBehaviour
 
 
 
-
-
-    // To save the printers which were selecteed in 'Settings -> Update Printer' in database - StationeryPrinters.
+    // To save the printers which were selected in 'Settings -> Update Printer' in database - StationeryPrinters.
     public void SaveApprovedPrinters
     (
         List<Printer> SelectedPrinters,
@@ -265,5 +260,248 @@ public class Scene5Backend : MonoBehaviour
         Debug.Log("Approved printers saved.");
 
         OnComplete?.Invoke(true);
+    }
+
+
+
+
+
+
+
+
+
+    //====================================
+    //Getting the stationery's prices =
+    //====================================
+
+    //These are the four prices of a stationery, in rupees per printed sheet.
+    //The field names must match the names the backend sends, so don't rename them.
+    [System.Serializable]
+    public class PricingValues
+    {
+        public double PriceSingleSidedColor;
+        public double PriceDoubleSidedColor;
+        public double PriceSingleSidedBW;
+        public double PriceDoubleSidedBW;
+    }
+
+    //This is the backend's reply to GET /stationery/pricing/:StationeryID.
+    //Message is only filled when something goes wrong (for example "Stationery not found.").
+    [System.Serializable]
+    public class PricingResponse
+    {
+        public bool Success;
+        public string Message;
+
+        public int StationeryID;
+        public string StationeryName;
+
+        public PricingValues Pricing;
+    }
+
+
+    //This function can be called from PrintPrices.cs. It starts the coroutine which gets the prices from the backend.
+    //OnComplete (optional) is called with true and the prices if they were received, or with false and null if not.
+    public void GetPricing
+    (
+        int stationeryID,
+        System.Action<bool, PricingValues> OnComplete = null
+    )
+    {
+        StartCoroutine
+        (
+            Coroutine_GetPricing
+            (
+                stationeryID,
+                OnComplete
+            )
+        );
+    }
+
+
+    //This gets the prices of one stationery from the backend.
+    IEnumerator Coroutine_GetPricing
+    (
+        int stationeryID,
+        System.Action<bool, PricingValues> OnComplete
+    )
+    {
+        using (UnityWebRequest request = UnityWebRequest.Get(
+            "http://localhost:3000/stationery/pricing/" + stationeryID))
+        {
+            yield return request.SendWebRequest();
+
+            //Reading the backend's reply. If it wasn't JSON, response stays null.
+            PricingResponse response = null;
+
+            try
+            {
+                response = JsonUtility.FromJson<PricingResponse>(
+                    request.downloadHandler.text
+                );
+            }
+            catch
+            {
+                //The reply wasn't JSON.
+            }
+
+            if (request.result == UnityWebRequest.Result.Success && response != null && response.Success && response.Pricing != null)
+            {
+                Debug.Log("Prices received.");
+
+                OnComplete?.Invoke(true, response.Pricing);
+            }
+            else
+            {
+                //Using the backend's message if it sent one.
+                string errorMessage = request.error;
+
+                if (response != null && !string.IsNullOrEmpty(response.Message))
+                {
+                    errorMessage = response.Message;
+                }
+
+                Debug.LogError("Getting prices failed: " + errorMessage);
+
+                OnComplete?.Invoke(false, null);
+            }
+        }
+    }
+
+
+
+
+
+
+
+
+
+
+    //====================================
+    //Updating the stationery's prices =
+    //====================================
+
+    //This is the body sent to the backend's POST /stationery/pricing route.
+    //The field names must match the names the backend reads, so don't rename them.
+    [System.Serializable]
+    public class PricingUpdateRequest
+    {
+        public int StationeryID;
+        public string Password;
+
+        public double PriceSingleSidedColor;
+        public double PriceDoubleSidedColor;
+        public double PriceSingleSidedBW;
+        public double PriceDoubleSidedBW;
+    }
+
+    //This is the backend's reply (only used to read the error message when something goes wrong).
+    [System.Serializable]
+    public class PricingUpdateResponse
+    {
+        public bool Success;
+        public string Message;
+    }
+
+
+    //This function can be called from PrintPrices.cs. It starts the coroutine which saves the prices in the backend.
+    //Prices are in rupees per printed sheet. OnComplete (optional) is called with true if the prices were saved,
+    //or false if they weren't.
+    public void UpdatePricing
+    (
+        int stationeryID,
+        string password,
+        double singleMonoPrice,
+        double singleColorPrice,
+        double doubleMonoPrice,
+        double doubleColorPrice,
+        System.Action<bool> OnComplete = null
+    )
+    {
+        StartCoroutine
+        (
+            Coroutine_UpdatePricing
+            (
+                stationeryID,
+                password,
+                singleMonoPrice,
+                singleColorPrice,
+                doubleMonoPrice,
+                doubleColorPrice,
+                OnComplete
+            )
+        );
+    }
+
+
+    //This sends the prices of one stationery to the backend.
+    //The backend only accepts the change if the password belongs to that stationery.
+    IEnumerator Coroutine_UpdatePricing
+    (
+        int stationeryID,
+        string password,
+        double singleMonoPrice,
+        double singleColorPrice,
+        double doubleMonoPrice,
+        double doubleColorPrice,
+        System.Action<bool> OnComplete
+    )
+    {
+        string json = JsonUtility.ToJson(new PricingUpdateRequest
+        {
+            StationeryID = stationeryID,
+            Password = password,
+
+            PriceSingleSidedBW = singleMonoPrice,
+            PriceSingleSidedColor = singleColorPrice,
+            PriceDoubleSidedBW = doubleMonoPrice,
+            PriceDoubleSidedColor = doubleColorPrice
+        });
+
+        using (UnityWebRequest request = new UnityWebRequest(
+            "http://localhost:3000/stationery/pricing",
+            "POST"))
+        {
+            byte[] body = System.Text.Encoding.UTF8.GetBytes(json);
+
+            request.uploadHandler = new UploadHandlerRaw(body);
+            request.downloadHandler = new DownloadHandlerBuffer();
+
+            request.SetRequestHeader("Content-Type", "application/json");
+
+            yield return request.SendWebRequest();
+
+            if (request.result == UnityWebRequest.Result.Success)
+            {
+                Debug.Log("Prices updated.");
+
+                OnComplete?.Invoke(true);
+            }
+            else
+            {
+                //Using the backend's message (for example "Incorrect password.") if it sent one.
+                string errorMessage = request.error;
+
+                try
+                {
+                    PricingUpdateResponse response = JsonUtility.FromJson<PricingUpdateResponse>(
+                        request.downloadHandler.text
+                    );
+
+                    if (response != null && !string.IsNullOrEmpty(response.Message))
+                    {
+                        errorMessage = response.Message;
+                    }
+                }
+                catch
+                {
+                    //The reply wasn't JSON, so the request's own error stays.
+                }
+
+                Debug.LogWarning("Updating prices failed: " + errorMessage);
+
+                OnComplete?.Invoke(false);
+            }
+        }
     }
 }
