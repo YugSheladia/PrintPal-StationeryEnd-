@@ -208,7 +208,7 @@ public class UpdatePrinters : MonoBehaviour
             yield break;
         }
 
-        Script1.PrintAllPrinterDetails();
+        //Script1.PrintAllPrinterDetails();
 
         Scene5ManagerScript.DisableInvisiblePanel();
 

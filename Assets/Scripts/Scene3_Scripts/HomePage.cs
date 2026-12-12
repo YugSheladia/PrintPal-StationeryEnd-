@@ -225,7 +225,7 @@ public class HomePage : MonoBehaviour
         // Only start polling if Automatic Printing is enabled
         if (Script1.GetAutomaticPrintingValue() && !PausePrintingBool)
         {
-            Debug.Log("Automatic Printing = true.");
+            //Debug.Log("Automatic Printing = true.");
 
             Scene3BackendScript.StopHomePageRefreshing();
 
@@ -233,7 +233,7 @@ public class HomePage : MonoBehaviour
         }
         else
         {
-            Debug.Log("Automatic Printing = false.");
+            //Debug.Log("Automatic Printing = false.");
 
             Scene3BackendScript.StopAutomaticPrinting();
 
@@ -838,8 +838,6 @@ public class HomePage : MonoBehaviour
     //Queue button.
     public void ClickedQueueButton()
     {
-        Debug.Log("Clicked Queue button");
-
         //This is a case where 0 printers have been selected.
         if (Script1.SelectedPrinters.Count <= 0)
         {

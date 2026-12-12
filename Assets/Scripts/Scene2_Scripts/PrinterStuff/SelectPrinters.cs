@@ -202,7 +202,7 @@ public class SelectPrinters : MonoBehaviour
             yield break;
         }
 
-        Script1.PrintAllPrinterDetails();
+        //Script1.PrintAllPrinterDetails();
 
         Scene2ManagerScript.MessageText.text = "Printer selection has been succesfully updated.";
         Scene2ManagerScript.EnableMessagePanel();

@@ -221,7 +221,7 @@ public class Scene2Backend : MonoBehaviour
                     StationeryInfoWrapperObject.StationeryInfoObject
                 );
 
-                StationeryInfoWrapperObject.StationeryInfoObject.PrintStationeryDetails();
+                //StationeryInfoWrapperObject.StationeryInfoObject.PrintStationeryDetails();
 
                 OnComplete?.Invoke(true);
             }
@@ -365,9 +365,9 @@ public class Scene2Backend : MonoBehaviour
 
         PrintManager.Instance?.RefreshWorkersFromApprovedPrinters();
 
-        Debug.Log($"Retrieved {printers.Count} approved printers.");
+        //Debug.Log($"Retrieved {printers.Count} approved printers.");
 
-        Script1.PrintAllPrinterDetails();
+        //Script1.PrintAllPrinterDetails();
 
         OnComplete?.Invoke(true);
     }

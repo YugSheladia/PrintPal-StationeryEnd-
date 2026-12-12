@@ -15,7 +15,7 @@ using static Printer;
 public class PrinterQueuePanel : MonoBehaviour
 {
     //Script references =
-    Scene3Backend Scene3BackendScript;
+    public Scene3Backend Scene3BackendScript;
     PrintManager PrintManagerScript;
     QueueManager QueueManagerScript;
 
@@ -125,7 +125,7 @@ public class PrinterQueuePanel : MonoBehaviour
         QueuedOrders_List.Add(QueuedOrderScript);
 
 
-
+        QueuedOrderScript.SetRequiredScripts(this);
         QueuedOrderScript.SetPrintJob(Job);
 
 

@@ -45,6 +45,12 @@ public class PrinterWorker
 
 
 
+    //New -> Running total.
+    //This variable will help us in knowing how long will the orders ahead of a specific order will take in order for them to be printed.
+    public int RunningTotalTime;
+
+
+
     //Constructor =
     public PrinterWorker(PrintManager Manager, Scene3Backend Scene3BackendScript, Printer Printer)
     {
@@ -74,7 +80,7 @@ public class PrinterWorker
         //Enqueing the Job.
         Queue.Enqueue(Job);
 
-        Debug.Log($"Queued Order {Job.OrderID} on {Printer.Name}");
+        //Debug.Log($"Queued Order {Job.OrderID} on {Printer.Name}");
 
         //If the printer isn't printing anything currently, we StartNextJob().
         if (!IsPrinting)
@@ -147,10 +153,10 @@ public class PrinterWorker
         PrintJob Job = Queue.Peek();
 
 
-        Debug.Log
-        (
-            $"Starting Order {Job.OrderID} on {Printer.Name}"
-        );
+        //Debug.Log
+        //(
+        //    $"Starting Order {Job.OrderID} on {Printer.Name}"
+        //);
 
 
         Manager.StartCoroutine
@@ -158,14 +164,6 @@ public class PrinterWorker
             Coroutine_PrintJob(Job)
         );
     }
-
-
-
-
-
-
-
-
 
     //StartNextJob() -> Coroutine_PrintJob().
     IEnumerator Coroutine_PrintJob(PrintJob Job)
@@ -351,10 +349,10 @@ public class PrinterWorker
                 $"[{Printer.Name}] PrintID {Document.Print.PrintID} completed."
             );
 
-            Debug.Log
-            (
-                $"[{Printer.Name}] Order {Job.OrderID} Progress = {Job.Progress}"
-            );
+            //Debug.Log
+            //(
+            //    $"[{Printer.Name}] Order {Job.OrderID} Progress = {Job.Progress}"
+            //);
         }
 
         //--------------------------------------------------
@@ -396,10 +394,10 @@ public class PrinterWorker
             );
         }
 
-        Debug.Log
-        (
-            $"Finished Order {Job.OrderID} on {Printer.Name}"
-        );
+        //Debug.Log
+        //(
+        //    $"Finished Order {Job.OrderID} on {Printer.Name}"
+        //);
 
 
 
@@ -459,11 +457,11 @@ public class PrinterWorker
         Action<bool, string, PrintFailureType> OnComplete
     )
     {
-        Debug.Log
-        (
-            $"[{DateTime.Now:HH:mm:ss.fff}] " +
-            $"[{Printer.Name}] Printing PrintID = {Document.Print.PrintID}"
-        );
+        //Debug.Log
+        //(
+        //    $"[{DateTime.Now:HH:mm:ss.fff}] " +
+        //    $"[{Printer.Name}] Printing PrintID = {Document.Print.PrintID}"
+        //);
 
 
         //--------------------------------------------------

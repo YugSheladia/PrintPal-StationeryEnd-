@@ -433,10 +433,10 @@ public class PrintManager : MonoBehaviour
             if (!CheckIf_PrinterHas_SufficientPagesFor_PrintJob(Candidate, Job))
                 continue;
 
-            Debug.Log
-            (
-                $"Compatible printer selected = {Candidate.Printer.Name}"
-            );
+            //Debug.Log
+            //(
+            //    $"Compatible printer selected = {Candidate.Printer.Name}"
+            //);
 
             NextWorkerIndex = (Index + 1) % Workers.Count;
 
@@ -1409,10 +1409,6 @@ public class PrintManager : MonoBehaviour
             Job.TimeForCompletion += (int)PaddingSeconds_PerOrder;
         }
 
-
-
-
-
         Debug.Log("JobID " + Job.OrderID + "'s TimeForCompletion = " + Job.TimeForCompletion);
 
         Job.Calculated_TimeForCompletion = true;
@@ -1474,6 +1470,10 @@ public class PrintManager : MonoBehaviour
 
         bool IsCounting = JobIsPrinting && Document.Status == PrintDocumentStatus.Printing;
 
+
+
+
+        //This is to calculate the seconds elapsed since last update.
         int ElapsedSeconds = Consume_ElapsedSeconds(ref Document.LastTimeLeftUpdate, IsCounting);
 
         if (ElapsedSeconds <= 0)
@@ -1548,9 +1548,16 @@ public class PrintManager : MonoBehaviour
 
         Job.TimeLeft -= ElapsedSeconds;
 
+
+
+
+
+
+
+
         if (Job.TimeLeft <= 0)
         {
-            Debug.Log("OrderID " + Job.OrderID + "'s TimeLeft has hit 0.");
+            //Debug.Log("OrderID " + Job.OrderID + "'s TimeLeft has hit 0.");
 
             //Whatever time was already used up beyond the estimate counts as additional delay.
             Job.AdditionalDelay += -Job.TimeLeft;

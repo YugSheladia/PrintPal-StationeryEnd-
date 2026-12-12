@@ -31,8 +31,6 @@ public class OrderSummary
 
     public int OrderOTP;
 
-    public int ApproximateTimeLeft;
-
     public float FinalAmount;
 
     public int Status;
@@ -1557,7 +1555,7 @@ public class Scene3Backend : MonoBehaviour
             yield break;
         }
 
-        Debug.Log("Order marked as Pending.");
+        //Debug.Log("Order marked as Pending.");
 
         OnComplete(true);
     }
@@ -2611,11 +2609,11 @@ public class Scene3Backend : MonoBehaviour
     {
         if (AutomaticPrintingCoroutine != null)
         {
-            Debug.Log("Automatic Printing Coroutine has already been started.");
+            //Debug.Log("Automatic Printing Coroutine has already been started.");
             return;
         }
 
-        Debug.Log("Automatic Printing Coroutine has been started.");
+        //Debug.Log("Automatic Printing Coroutine has been started.");
         AutomaticPrintingCoroutine = StartCoroutine(Coroutine_AutomaticPrinting());
     }
 
@@ -2914,12 +2912,12 @@ public class Scene3Backend : MonoBehaviour
         // PRINTING IS NOW HANDLED BY PrinterWorker
         //==================================================
 
-        Debug.Log
-        (
-            "OrderID = " +
-            Order.OrderID +
-            " has successfully entered the printing queue."
-        );
+        //Debug.Log
+        //(
+        //    "OrderID = " +
+        //    Order.OrderID +
+        //    " has successfully entered the printing queue."
+        //);
     }
 
 
@@ -3898,6 +3896,63 @@ public class Scene3Backend : MonoBehaviour
         #else
         return false;
         #endif
+        }
+    }
+
+
+
+
+
+
+
+
+
+
+
+    [System.Serializable]
+    private class UpdateOrder_RemainingTime_Request
+    {
+        public int OrderID;
+        public int TimeLeft;
+    }
+
+    public IEnumerator UpdateOrderStatus_InBackend
+    (
+        int OrderID,
+        int TimeLeft,
+        System.Action<bool> OnComplete
+    )
+    {
+        string URL = "http://localhost:3000/order/update-time-left";
+
+        UpdateOrder_RemainingTime_Request Request = new UpdateOrder_RemainingTime_Request
+        {
+            OrderID = OrderID,
+            TimeLeft = TimeLeft
+        };
+
+        string JSON = JsonUtility.ToJson(Request);
+
+        using (UnityWebRequest WebRequest = new UnityWebRequest(URL, "POST"))
+        {
+            byte[] BodyRaw = System.Text.Encoding.UTF8.GetBytes(JSON);
+
+            WebRequest.uploadHandler = new UploadHandlerRaw(BodyRaw);
+            WebRequest.downloadHandler = new DownloadHandlerBuffer();
+            WebRequest.SetRequestHeader("Content-Type", "application/json");
+
+            yield return WebRequest.SendWebRequest();
+
+            if (WebRequest.result == UnityWebRequest.Result.Success)
+            {
+                Debug.Log("Order ID " + OrderID + " remaining time updated successfully.");
+                OnComplete?.Invoke(true);
+            }
+            else
+            {
+                Debug.LogError("Failed to update Order ID " + OrderID + ": " + WebRequest.error);
+                OnComplete?.Invoke(false);
+            }
         }
     }
 }

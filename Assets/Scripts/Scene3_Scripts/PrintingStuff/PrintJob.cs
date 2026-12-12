@@ -1,5 +1,4 @@
 //namespaces =
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -208,6 +207,8 @@ public class PrintJob
     //PrintManager uses it to subtract the time which has REALLY passed, no matter how often it is called.
     public float LastTimeLeftUpdate;
 
+    //The whole-minute number that was last reported for this job (-1 = nothing reported yet).
+    public int LastReportedMinutes = -1;
 
 
 

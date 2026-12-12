@@ -68,7 +68,7 @@ public class ViewPrinters : MonoBehaviour
 
 
         //Printing Info about all selected printers =
-        Script1.PrintAllPrinterDetails();
+        //Script1.PrintAllPrinterDetails();
     }
 
 

@@ -95,7 +95,7 @@ public class PrintPrices : MonoBehaviour
             Scene5ManagerScript.MessageText.text = "Prices cannot be higher than 20 rupees.";
 
             Double_Mono_Price_Int = 20;
-            Double_Mono_Price.text = Double_Color_Price_Int.ToString();
+            Double_Mono_Price.text = Double_Mono_Price_Int.ToString();
 
             Scene5ManagerScript.EnableMessagePanel();
             return;
@@ -112,8 +112,8 @@ public class PrintPrices : MonoBehaviour
             Scene5ManagerScript.MessageText.text = "Prices cannot be lower than 0.5 rupee.";
             Scene5ManagerScript.EnableMessagePanel();
 
-            Double_Mono_Price_Int = 0;
-            Double_Mono_Price.text = Double_Color_Price_Int.ToString();
+            Double_Mono_Price_Int = 0.5;
+            Double_Mono_Price.text = Double_Mono_Price_Int.ToString();
 
             return;
         }
@@ -126,9 +126,13 @@ public class PrintPrices : MonoBehaviour
     //Double Colored stuff =
     public void ClickedIncrease_DoubleColor_Price()
     {
-        if (Double_Color_Price_Int == 20)
+        if (Double_Color_Price_Int >= 20)
         {
             Scene5ManagerScript.MessageText.text = "Prices cannot be higher than 20 rupees.";
+
+            Double_Color_Price_Int = 20;
+            Double_Color_Price.text = Double_Color_Price_Int.ToString();
+
             Scene5ManagerScript.EnableMessagePanel();
             return;
         }
@@ -139,10 +143,13 @@ public class PrintPrices : MonoBehaviour
 
     public void ClickedDecrease_DoubleColor_Price()
     {
-        if (Double_Color_Price_Int == 0.5)
+        if (Double_Color_Price_Int <= 0.5)
         {
             Scene5ManagerScript.MessageText.text = "Prices cannot be lower than 0.5 rupee.";
             Scene5ManagerScript.EnableMessagePanel();
+
+            Double_Color_Price_Int = 0.5;
+            Double_Color_Price.text = Double_Color_Price_Int.ToString();
 
             return;
         }
@@ -155,9 +162,13 @@ public class PrintPrices : MonoBehaviour
     //Single Mono stuff =
     public void ClickedIncrease_SingleMono_Price()
     {
-        if (Single_Mono_Price_Int == 20)
+        if (Single_Mono_Price_Int >= 20)
         {
             Scene5ManagerScript.MessageText.text = "Prices cannot be higher than 20 rupees.";
+
+            Single_Mono_Price_Int = 20;
+            Single_Mono_Price.text = Single_Mono_Price_Int.ToString();
+
             Scene5ManagerScript.EnableMessagePanel();
             return;
         }
@@ -168,10 +179,13 @@ public class PrintPrices : MonoBehaviour
 
     public void ClickedDecrease_SingleMono_Price()
     {
-        if (Single_Mono_Price_Int == 0.5)
+        if (Single_Mono_Price_Int <= 0.5)
         {
             Scene5ManagerScript.MessageText.text = "Prices cannot be lower than 0.5 rupee.";
             Scene5ManagerScript.EnableMessagePanel();
+
+            Single_Mono_Price_Int = 0.5;
+            Single_Mono_Price.text = Single_Mono_Price_Int.ToString();
 
             return;
         }
@@ -184,9 +198,13 @@ public class PrintPrices : MonoBehaviour
     //Single Colored stuff =
     public void ClickedIncrease_SingleColor_Price()
     {
-        if (Single_Color_Price_Int == 20)
+        if (Single_Color_Price_Int >= 20)
         {
             Scene5ManagerScript.MessageText.text = "Prices cannot be higher than 20 rupees.";
+
+            Single_Color_Price_Int = 20;
+            Single_Color_Price.text = Single_Color_Price_Int.ToString();
+
             Scene5ManagerScript.EnableMessagePanel();
             return;
         }
@@ -197,10 +215,13 @@ public class PrintPrices : MonoBehaviour
 
     public void ClickedDecrease_SingleColor_Price()
     {
-        if (Single_Color_Price_Int == 0.5)
+        if (Single_Color_Price_Int <= 0.5)
         {
             Scene5ManagerScript.MessageText.text = "Prices cannot be lower than 0.5 rupee.";
             Scene5ManagerScript.EnableMessagePanel();
+
+            Single_Color_Price_Int = 0.5;
+            Single_Color_Price.text = Single_Color_Price_Int.ToString();
 
             return;
         }

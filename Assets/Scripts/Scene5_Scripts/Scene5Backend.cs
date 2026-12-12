@@ -171,7 +171,7 @@ public class Scene5Backend : MonoBehaviour
 
         Debug.Log($"Retrieved {printers.Count} approved printers.");
 
-        Script1.PrintAllPrinterDetails();
+        //Script1.PrintAllPrinterDetails();
 
         OnComplete?.Invoke(true);
     }
