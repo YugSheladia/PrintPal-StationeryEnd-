@@ -6,6 +6,41 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 
+
+
+
+
+
+
+
+
+
+
+//Extra details which are printed on a header when an order is split into prints / batches / printers.
+//All of them are optional - a header made without it shows only the basics.
+public class PrintHeaderInfo
+{
+    //"Print 2 of 3"
+    public int PrintOrdinal = 1;
+    public int PrintsInOrder = 1;
+
+    //"Batch 1 of 4" ( only shown when TotalBatches > 1 ).
+    public int BatchNumber = 1;
+    public int TotalBatches = 1;
+
+    //Pages ( of the original PDF ) and copies which this batch prints.
+    public int PageStart = 1;
+    public int PageEnd = 0;
+    public int TotalPages = 0;
+
+    public int CopyFrom = 1;
+    public int CopyTo = 1;
+    public int TotalCopies = 1;
+
+    //e.g. "Printer 2 - Canon MF3010". Empty when the whole order is printed on one printer ( then it isn't shown ).
+    public string PrinterLabel = "";
+}
+
 public static class PrintHeaderGenerator
 {
     //Only ONE header is generated at a time. All headers now share one Edge profile folder, and 2 Edge
@@ -30,9 +65,15 @@ public static class PrintHeaderGenerator
         string UserName,
         int OrderID,
         int PrintID,
-        string PDFName
+        string PDFName,
+        PrintHeaderInfo Info = null
     )
     {
+        if (Info == null)
+        {
+            Info = new PrintHeaderInfo();
+        }
+
         // Access Unity API on the main thread.
         string PersistentDataPath = Application.persistentDataPath;
 
@@ -74,24 +115,7 @@ public static class PrintHeaderGenerator
                 string SafePDFName =
                     System.Net.WebUtility.HtmlEncode(PDFName ?? "Unknown document");
 
-                string HTML = @"<!DOCTYPE html>
-                                <html>
-                                <head>
-                                <meta charset=""utf-8"">
-                                <style>
-                                    @page { size: A4; margin: 0; }
-                                    body {
-                                        font-family: Arial, sans-serif;
-                                        font-size: 12px;
-                                        margin: 0;
-                                        padding: 0;
-                                    }
-                                </style>
-                                </head>
-                                <body>
-                                    h1
-                                </body>
-                                </html>";
+                string HTML = BuildHeaderHTML(SafeUserName, UserID, OrderID, PrintID, SafePDFName, Info);
 
                 File.WriteAllText(HTMLPath, HTML, new UTF8Encoding(false));
 
@@ -142,6 +166,102 @@ public static class PrintHeaderGenerator
                 GenerationLock.Release();
             }
         });
+    }
+
+
+
+
+    //Builds the HTML of the header page. Every value which can contain text typed by a person is HTML encoded.
+    private static string BuildHeaderHTML
+    (
+        string SafeUserName,
+        int UserID,
+        int OrderID,
+        int PrintID,
+        string SafePDFName,
+        PrintHeaderInfo Info
+    )
+    {
+        return $@"<!DOCTYPE html>
+<html>
+<head>
+<meta charset=""utf-8"">
+<style>
+    @page {{ size: A4; margin: 5mm; }}
+    body {{
+        font-family: Arial, sans-serif;
+        font-size: 10px;
+        color: #111;
+        margin: 0;
+    }}
+</style>
+</head>
+<body>
+{OrderID}
+</body>
+</html>";
+
+        //Commenting this out to save printer ink.
+        /*
+        StringBuilder Rows = new StringBuilder();
+
+        Rows.Append($"<div class=\"big\">Order #{OrderID}</div>");
+
+        Rows.Append($"<div class=\"field\"><span class=\"label\">Customer:</span> {SafeUserName}</div>");
+
+        string PrintLine = $"Print {Info.PrintOrdinal} of {Info.PrintsInOrder}";
+
+        if (Info.TotalPages > 0)
+        {
+            PrintLine += $" &middot; {Info.TotalPages} pages";
+        }
+
+        Rows.Append($"<div class=\"field\"><span class=\"label\">{PrintLine}</span></div>");
+
+        if (Info.TotalBatches > 1)
+        {
+            Rows.Append($"<div class=\"field\"><span class=\"label\">Batch {Info.BatchNumber} of {Info.TotalBatches}</span></div>");
+
+            if (Info.PageEnd > 0 && (Info.PageStart > 1 || Info.PageEnd < Info.TotalPages))
+            {
+                Rows.Append($"<div class=\"field\">Pages {Info.PageStart} - {Info.PageEnd}</div>");
+            }
+
+            if (Info.TotalCopies > 1)
+            {
+                Rows.Append($"<div class=\"field\">Copies {Info.CopyFrom} - {Info.CopyTo} of {Info.TotalCopies}</div>");
+            }
+        }
+
+        if (!string.IsNullOrEmpty(Info.PrinterLabel))
+        {
+            string SafePrinter = System.Net.WebUtility.HtmlEncode(Info.PrinterLabel);
+
+            Rows.Append($"<div class=\"field\"><span class=\"label\">{SafePrinter}</span></div>");
+        }
+
+        Rows.Append($"<div class=\"field small\">Document: {SafePDFName}</div>");
+        Rows.Append($"<div class=\"field small\">User ID: {UserID} &middot; Print ID: {PrintID}</div>");
+
+        return @"<!DOCTYPE html>
+<html>
+<head>
+<meta charset=""utf-8"">
+<style>
+    @page { size: A4; margin: 18mm; }
+    body { font-family: Arial, sans-serif; color: #111; font-size: 16px; }
+    .header { border: 2px solid #222; padding: 24px; }
+    .big { font-size: 30px; font-weight: bold; border-bottom: 1px solid #999; padding-bottom: 12px; margin-bottom: 8px; }
+    .field { margin: 14px 0; }
+    .small { font-size: 13px; color: #555; }
+    .label { font-weight: bold; }
+</style>
+</head>
+<body>
+<div class=""header"">" + Rows.ToString() + @"</div>
+</body>
+</html>";
+        */
     }
 
 

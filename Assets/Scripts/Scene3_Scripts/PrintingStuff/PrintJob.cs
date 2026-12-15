@@ -29,6 +29,19 @@ public class PrintJob
 
 
 
+    //When an order is split between printers, each printer gets its own PrintJob ( a 'part' of the order ).
+    //PartNumber is 1-based. An order which is not split is part 1 of 1.
+    public int PartNumber = 1;
+    public int TotalParts = 1;
+
+
+
+    //What the backend already knows about this order's batches ( filled by PrintProgressApi.Prepare() before the job is queued ).
+    //null = nothing known ( e.g. the backend could not be reached ), then the order is simply printed from the start.
+    public List<SavedBatch> SavedBatches = null;
+
+
+
 
 
 
@@ -114,7 +127,8 @@ public class PrintJob
             {
                 if (document.Print != null)
                 {
-                    pages += document.Print.Pages;
+                    //PageCount = the pages which THIS document prints ( a batch prints only a part of its PDF ).
+                    pages += document.PageCount;
                 }
             }
 

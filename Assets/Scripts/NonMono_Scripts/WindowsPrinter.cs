@@ -30,6 +30,17 @@ public static class WindowsPrinter
     // so nothing can be printed twice because of it. )
     private const int MaxSubmitAttempts = 2;
 
+    //A big document ( e.g. 70+ pages ) can take Sumatra a lot longer than ProcessTimeoutMilliseconds to write into the Windows
+    //spooler. While the spooler job is still SPOOLING ( and growing ), Sumatra is NOT hung, so it is NOT killed - killing it
+    //would leave a cut-off job in the spooler ( only the pages written so far get printed ).
+    //
+    //It keeps waiting for at most MaxSpoolingWaitSeconds in total, and gives up earlier if the spooler job stops growing
+    //for SpoolingStallSeconds.
+    private const int MaxSpoolingWaitSeconds = 600;
+    private const int SpoolingStallSeconds = 60;
+    private const int SpoolingPollMilliseconds = 2000;
+    private const int JOB_STATUS_SPOOLING_FLAG = 0x00000008;
+
     // After a timed out Sumatra process is killed, this long is waited before the spooler is checked,
     // so a job which was just being handed over can show up.
     private const int SpoolerSettleMilliseconds = 1500;
@@ -251,6 +262,66 @@ public static class WindowsPrinter
                     (
                         ProcessTimeoutMilliseconds
                     );
+
+
+                //--------------------------------------------------
+                // Sumatra is still running after the timeout. If Windows already has the job and is still SPOOLING it,
+                // Sumatra is simply busy with a big document, so keep waiting.
+                //--------------------------------------------------
+
+                if (!Exited)
+                {
+                    DateTime WaitStart = DateTime.UtcNow;
+                    DateTime LastGrowth = DateTime.UtcNow;
+                    int LastTotalPages = -1;
+
+                    while (!Exited && (DateTime.UtcNow - WaitStart).TotalSeconds < MaxSpoolingWaitSeconds)
+                    {
+                        Win32Structures.JOB_INFO_1? Active =
+                            Win32PrintSpooler.FindJob
+                            (
+                                Printer.Name,
+                                DocumentName
+                            );
+
+                        //Not in the spooler ( yet ) : really hung, the kill / retry logic below handles it.
+                        if (!Active.HasValue)
+                        {
+                            break;
+                        }
+
+                        //In the spooler and no longer spooling : Sumatra has handed everything over.
+                        if ((Active.Value.Status & JOB_STATUS_SPOOLING_FLAG) == 0)
+                        {
+                            break;
+                        }
+
+                        if (Active.Value.TotalPages > LastTotalPages)
+                        {
+                            LastTotalPages = Active.Value.TotalPages;
+                            LastGrowth = DateTime.UtcNow;
+                        }
+
+                        if ((DateTime.UtcNow - LastGrowth).TotalSeconds > SpoolingStallSeconds)
+                        {
+                            UnityEngine.Debug.LogWarning
+                            (
+                                $"[{Printer.Name}] '{DocumentName}' has stopped growing in the spooler " +
+                                $"( {LastTotalPages} pages for {SpoolingStallSeconds}s )."
+                            );
+
+                            break;
+                        }
+
+                        UnityEngine.Debug.Log
+                        (
+                            $"[{Printer.Name}] Sumatra is still sending '{DocumentName}' to the spooler " +
+                            $"( {Active.Value.TotalPages} pages so far ), waiting."
+                        );
+
+                        Exited = Process.WaitForExit(SpoolingPollMilliseconds);
+                    }
+                }
 
 
                 if (!Exited)

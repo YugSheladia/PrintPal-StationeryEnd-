@@ -45,44 +45,48 @@ public class QueuedOrder : MonoBehaviour
 
 
 
-    
+
 
 
 
     public void UpdateUI()
     {
-        LogTimeLeft();
+        ShowTimeLeft();
     }
 
-    private void LogTimeLeft()
+
+
+    //This ONLY shows the time on screen. It no longer sends anything to the backend.
+    //
+    //Why = the backend's RemainingTime is now reported by PrintManager.ReportOrderTimes(), which runs whenever the
+    //estimates are updated. Reporting from here meant that the time was only reported while the Queue page was open,
+    //and it ignored the jobs which are ahead of this one in the same queue.
+    //
+    //The time shown is the time until THIS job ( i.e. this printer's part of the order ) is done =
+    //the time left of every job ahead of it in the same queue + this job's own time left.
+    private void ShowTimeLeft()
     {
-        int CurrentMinutes = Mathf.CeilToInt(Job.TimeLeft / 60f);
-
-        if (CurrentMinutes != Job.LastReportedMinutes)
+        if (Job == null)
         {
-            Debug.Log("Order ID " + Job.OrderID + " will be completed in " + CurrentMinutes + " mins.");
-
-            Job.LastReportedMinutes = CurrentMinutes;
-
-            Update_RemainingTime_InBackend(CurrentMinutes);
+            return;
         }
 
-        TimeLeft.text = CurrentMinutes + " mins left";
-    }
+        int SecondsLeft = Job.TimeLeft;
 
-    private void Update_RemainingTime_InBackend(int CurrentMinutes)
-    {
-        StartCoroutine(PrinterQueuePanel_Script.Scene3BackendScript.UpdateOrderStatus_InBackend(Job.OrderID, CurrentMinutes,
-        (Success) =>
+        if (PrintManager.Instance != null)
         {
-            if (Success)
+            int SecondsUntilDone = PrintManager.Instance.GetSecondsUntilJobDone(Job);
+
+            //-1 means the job is not in any queue ( anymore ), so its own time is shown.
+            if (SecondsUntilDone >= 0)
             {
-                Debug.Log("Update successful for OrderID = " + Job.OrderID);
+                SecondsLeft = SecondsUntilDone;
             }
-            else
-            {
-                Debug.LogError("Update failed for OrderID = " + Job.OrderID);
-            }
-        }));
+        }
+
+        int CurrentMinutes = Mathf.CeilToInt(SecondsLeft / 60f);
+
+        //UI
+        TimeLeft.text = CurrentMinutes + " mins left";
     }
 }

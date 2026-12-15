@@ -3247,7 +3247,8 @@ public class Scene3Backend : MonoBehaviour
 
 
 
-
+        //Asks the backend which batches of this order are already printed.
+        yield return PrintProgressApi.Prepare(Job);
 
 
 
@@ -3387,6 +3388,8 @@ public class Scene3Backend : MonoBehaviour
 
             yield break;
         }
+
+        StartCoroutine(PrintProgressApi.ResetProgress(OrderID));
 
         //Debug.Log
         //(

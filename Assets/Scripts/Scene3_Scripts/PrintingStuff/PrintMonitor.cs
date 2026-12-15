@@ -224,6 +224,25 @@ public static class PrintMonitor
 
 
         //--------------------------------------------------
+        // Spooling.
+        //
+        // While a big job is still being written to the Windows spooler ( SumatraPDF / the driver are still
+        // processing the pages ), the printer itself is idle and no page is printed yet. That is NOT a stuck
+        // printer, so while the job has the SPOOLING flag the 15-second timer waits.
+        //
+        // It waits for at most SpoolingTimeoutSeconds in total, so a job which is really stuck while spooling still fails.
+        //--------------------------------------------------
+
+        const int JOB_SPOOLING_FLAG = 0x00000008;
+
+        const float SpoolingTimeoutSeconds = 180f;
+
+        float SpoolingSeconds = 0f;
+
+        int LastObservedTotalPages = LastKnownTotalPages;
+
+
+        //--------------------------------------------------
         // Heartbeat.
         //--------------------------------------------------
 
@@ -774,7 +793,30 @@ public static class PrintMonitor
             // processing, the timer increases.
             //--------------------------------------------------
 
-            if (!PrinterIsActive)
+            bool SpoolProgressing = false;
+
+            //The spooler found more pages in the job ( it is still being spooled ).
+            if (LastKnownTotalPages > LastObservedTotalPages)
+            {
+                LastObservedTotalPages = LastKnownTotalPages;
+
+                SpoolProgressing = true;
+            }
+
+            //The job is still being written to the spooler.
+            if ((JobStatus & JOB_SPOOLING_FLAG) != 0 && SpoolingSeconds < SpoolingTimeoutSeconds)
+            {
+                SpoolingSeconds += PollInterval;
+
+                SpoolProgressing = true;
+            }
+
+            if (SpoolProgressing)
+            {
+                StuckTimer = 0f;
+            }
+
+            if (!PrinterIsActive && !SpoolProgressing)
             {
                 StuckTimer +=
                     PollInterval;

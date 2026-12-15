@@ -24,9 +24,18 @@ public static class SumatraArguments
 
 
 
+        // Page range ( only when this document is a BATCH, i.e. a part of the PDF ).
+        // Not needed for the merged PDF, as it only contains the pages of the batch already.
+        // NOTE = the "36-70" style range is documented by SumatraPDF, but has not been tested here yet.
+        if (Document.HasPageRange && !CopiesAreInPDF)
+            Settings.Add($"{Document.FirstPage}-{Document.LastPage}");
+
+
+
         // Copies ( Works )
-        if (Print.Copies > 1 && !CopiesAreInPDF)
-            Settings.Add($"{Print.Copies}x");
+        // EffectiveCopies = the copies of THIS batch ( the same as Print.Copies when the print isn't split ).
+        if (Document.EffectiveCopies > 1 && !CopiesAreInPDF)
+            Settings.Add($"{Document.EffectiveCopies}x");
 
 
 
@@ -37,7 +46,7 @@ public static class SumatraArguments
 
 
         // Collation
-        if (Print.CollatedOrNot == CollatedOrNotEnum.Collated && !CopiesAreInPDF)
+        if (Print.CollatedOrNot == CollatedOrNotEnum.Collated && Document.EffectiveCopies > 1 && !CopiesAreInPDF)
             Settings.Add("collate");
 
 

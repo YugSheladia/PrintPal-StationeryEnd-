@@ -77,10 +77,25 @@ public class PrintQueue
         return false;
     }
 
+    //To check if the Queue contains this exact PrintJob.
+    //( An order can now have more than one PrintJob, so checking the OrderID is not enough to know if THIS job is still here. )
+    public bool ContainsJob(PrintJob Target)
+    {
+        foreach (PrintJob Job in Jobs)
+        {
+            if (Job == Target)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
 
 
-    
+
+
 
 
     //To display all PrintJobs in this Queue.
@@ -154,6 +169,52 @@ public class PrintQueue
 
 
         return WaitingJobs;
+    }
+
+
+    //Removes the PrintJobs of ONE order from this Queue, and returns them.
+    //Used when an order fails: its other parts must not stay behind in the queues of the other printers.
+    //
+    //The job in the FRONT of the queue is kept if it is Printing / Paused, as PrinterWorker is working on it
+    //( it removes it from the queue by itself once it is done ).
+    public List<PrintJob> RemoveWaitingJobsOfOrder(int OrderID)
+    {
+        List<PrintJob> Removed = new List<PrintJob>();
+        List<PrintJob> Kept = new List<PrintJob>();
+
+        bool IsFront = true;
+
+        foreach (PrintJob Job in Jobs)
+        {
+            bool IsBeingPrinted =
+                IsFront &&
+                (Job.Status == PrintJobStatus.Printing || Job.Status == PrintJobStatus.Paused);
+
+            IsFront = false;
+
+            if (Job.OrderID == OrderID && !IsBeingPrinted)
+            {
+                Removed.Add(Job);
+            }
+            else
+            {
+                Kept.Add(Job);
+            }
+        }
+
+        if (Removed.Count == 0)
+        {
+            return Removed;
+        }
+
+        Jobs.Clear();
+
+        foreach (PrintJob Job in Kept)
+        {
+            Jobs.Enqueue(Job);
+        }
+
+        return Removed;
     }
 
 

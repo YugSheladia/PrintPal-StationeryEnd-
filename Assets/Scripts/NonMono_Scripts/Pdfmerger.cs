@@ -39,6 +39,17 @@ public static class PdfMerger
     //Copies, collation and duplex ARE supported ( see MergeAsync ).
     public static string GetMergeBlocker(PrintDetails Print)
     {
+        return GetMergeBlocker(Print, Print.Pages, Print.Copies);
+    }
+
+    //Same, for ONE BATCH of a print ( a batch may only print some of the pages, and some of the copies ).
+    public static string GetMergeBlocker(PrintDocument Document)
+    {
+        return GetMergeBlocker(Document.Print, Document.PageCount, Document.EffectiveCopies);
+    }
+
+    private static string GetMergeBlocker(PrintDetails Print, int PageCount, int CopyCount)
+    {
         if (!IsAvailable)
         {
             return "PDFsharp is not enabled";
@@ -59,11 +70,11 @@ public static class PdfMerger
             return "landscape is selected";
         }
 
-        int Copies = Math.Max(1, Print.Copies);
+        int Copies = Math.Max(1, CopyCount);
 
-        if (Print.Pages * Copies > MaxMergedPages)
+        if (PageCount * Copies > MaxMergedPages)
         {
-            return "too many pages to merge ( " + Print.Pages + " pages x " + Copies + " copies )";
+            return "too many pages to merge ( " + PageCount + " pages x " + Copies + " copies )";
         }
 
         return "";
@@ -81,6 +92,9 @@ public static class PdfMerger
     //     In duplex printing a document with an odd number of pages gets a blank page added, so that every copy
     //     ( collated ) / every sheet ( uncollated ) starts on a new sheet.
     //
+    //PageStart / PageEnd ( 1-based, inclusive ) choose which pages of the document are used. PageEnd = 0 means 'up to the last page'.
+    //They are used when a big print is split into batches. Copies is then the number of copies of THIS batch.
+    //
     //The PDF is meant to be printed ONCE ( Copies = 1 ) - see SumatraArguments.Build( ..., CopiesAreInPDF ).
     //
     //Runs on a background thread. The returned Task faults if anything goes wrong ( e.g. a password protected PDF ),
@@ -92,7 +106,9 @@ public static class PdfMerger
         bool DuplexPrinting,
         int Copies,
         bool Collated,
-        string OutputPDFPath
+        string OutputPDFPath,
+        int PageStart = 1,
+        int PageEnd = 0
     )
     {
         return Task.Run<string>(() =>
@@ -117,11 +133,17 @@ public static class PdfMerger
                     Bodies.Add(PdfReader.Open(DocumentPDFPath, PdfDocumentOpenMode.Import));
                 }
 
-                int BodyPageCount = Bodies[0].PageCount;
+                int TotalPagesInPDF = Bodies[0].PageCount;
+
+                //0-based index of the first page which is used, and the number of pages which are used.
+                int First = Math.Max(1, PageStart) - 1;
+                int Last = PageEnd > 0 ? Math.Min(PageEnd, TotalPagesInPDF) : TotalPagesInPDF;
+
+                int BodyPageCount = Last - First;
 
                 if (BodyPageCount <= 0)
                 {
-                    throw new Exception("The document has no pages.");
+                    throw new Exception("The document has no pages in the range " + PageStart + "-" + PageEnd + ".");
                 }
 
                 if (BodyPageCount * CopyCount > MaxMergedPages)
@@ -156,9 +178,9 @@ public static class PdfMerger
 
                 if (CopyCount == 1)
                 {
-                    foreach (PdfPage Page in Bodies[0].Pages)
+                    for (int Index = 0; Index < BodyPageCount; Index++)
                     {
-                        Output.AddPage(Page);
+                        Output.AddPage(Bodies[0].Pages[First + Index]);
                     }
                 }
                 else if (Collated)
@@ -167,12 +189,12 @@ public static class PdfMerger
                     {
                         for (int Index = 0; Index < BodyPageCount; Index++)
                         {
-                            Output.AddPage(Bodies[Copy].Pages[Index]);
+                            Output.AddPage(Bodies[Copy].Pages[First + Index]);
                         }
 
                         if (PadToEven && Copy < CopyCount - 1)
                         {
-                            AddBlankPageLike(Output, Bodies[Copy].Pages[BodyPageCount - 1]);
+                            AddBlankPageLike(Output, Bodies[Copy].Pages[First + BodyPageCount - 1]);
                         }
                     }
                 }
@@ -182,7 +204,7 @@ public static class PdfMerger
                     {
                         for (int Copy = 0; Copy < CopyCount; Copy++)
                         {
-                            Output.AddPage(Bodies[Copy].Pages[Index]);
+                            Output.AddPage(Bodies[Copy].Pages[First + Index]);
                         }
                     }
                 }
@@ -193,15 +215,15 @@ public static class PdfMerger
                     {
                         for (int Copy = 0; Copy < CopyCount; Copy++)
                         {
-                            Output.AddPage(Bodies[Copy].Pages[Index]);
+                            Output.AddPage(Bodies[Copy].Pages[First + Index]);
 
                             if (Index + 1 < BodyPageCount)
                             {
-                                Output.AddPage(Bodies[Copy].Pages[Index + 1]);
+                                Output.AddPage(Bodies[Copy].Pages[First + Index + 1]);
                             }
                             else
                             {
-                                AddBlankPageLike(Output, Bodies[Copy].Pages[Index]);
+                                AddBlankPageLike(Output, Bodies[Copy].Pages[First + Index]);
                             }
                         }
                     }

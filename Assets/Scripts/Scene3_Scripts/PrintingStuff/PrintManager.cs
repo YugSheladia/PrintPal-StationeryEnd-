@@ -1,4 +1,5 @@
 //namespaces =
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -40,8 +41,45 @@ public class PrintManager : MonoBehaviour
     //many documents far slower than they needed to be.
     const float PaddingSeconds_PerOrder = 30f;
 
-    //Index used to decide which Printer will take the next Order.
+    //Index used to break ties between printers which are equally loaded ( the printer after the last one used goes first ).
     int NextWorkerIndex = 0;
+
+
+
+
+
+    //The most sheets ONE batch may use, header sheet included. It is also what decides how an order is printed =
+    //
+    //Case 1 = the whole order is <= SheetLimit sheets          -> the whole order goes to ONE printer ( like before ).
+    //Case 2 = the order is bigger, but every print is <= limit  -> the prints are spread between the printers.
+    //Case 3 = the order is bigger, and some print is > limit     -> same, and the big prints are cut into batches
+    //                                                              ( all batches of a print stay on the same printer ).
+    //
+    //A constant for now. Later it will come from the Stationery table ( a batch size column, default 100 ).
+    public const int SheetLimit = 100;
+
+
+
+    //Progress of an order which is split into parts ( one PrintJob per printer ).
+    //An order is only completed once EVERY part has been printed.
+    private class OrderProgress
+    {
+        //The PrintJobs ( parts ) of this order.
+        public List<PrintJob> Parts = new List<PrintJob>();
+
+        public int PartsFinished = 0;
+
+        //True once some part could not be printed anywhere. The order has then been marked as Failed.
+        public bool Failed = false;
+
+        //False while the parts are still being queued ( so no time is reported for an order which is half queued ).
+        public bool AllPartsQueued = false;
+
+        //The whole-minute number which was last sent to the backend ( int.MinValue = nothing sent yet ).
+        public int LastReportedMinutes = int.MinValue;
+    }
+
+    private readonly Dictionary<int, OrderProgress> OrderProgressByID = new Dictionary<int, OrderProgress>();
 
 
 
@@ -233,7 +271,7 @@ public class PrintManager : MonoBehaviour
 
             if
             (
-                !string.IsNullOrEmpty(Key) 
+                !string.IsNullOrEmpty(Key)
                 &&
                 PreviousWorkingStates.TryGetValue
                 (
@@ -345,7 +383,11 @@ public class PrintManager : MonoBehaviour
 
 
     //============================================================================
-    //QueuePrintJob -> PickNextWorker -> OrderNeedsColor + OrderNeedsDuplex()
+    //QueuePrintJob -> PlanAndQueue_Whole() / PlanAndQueue_Split()
+    //
+    //The PrintJob which arrives here ( from CreatePrintJob() ) holds ALL prints of the order, each as ONE PrintDocument.
+    //From here it is either given to one printer as it is ( case 1 ), or it is cut into 'parts' =
+    //one new PrintJob for each printer, which holds that printer's prints / batches ( cases 2 and 3 ).
     //============================================================================
     public bool QueuePrintJob(PrintJob Job)
     {
@@ -360,34 +402,6 @@ public class PrintManager : MonoBehaviour
         }
 
 
-        //--------------------------------------------------
-        // Select the best compatible printer.
-        //--------------------------------------------------
-
-        PrinterWorker Worker = PickBestWorker(Job);
-
-        if (Worker == null)
-        {
-            Job.Status = PrintJobStatus.Failed;
-
-            Job.StatusMessage = "No compatible printer available.";
-
-            return false;
-        }
-
-
-        //--------------------------------------------------
-        // Give the complete order to the selected printer.
-        //--------------------------------------------------
-
-        Worker.Enqueue(Job);
-
-        QueueManagerScript.RefreshQueuedOrders();
-
-        return true;
-    }
-    PrinterWorker PickBestWorker(PrintJob Job)
-    {
         if (Workers.Count == 0)
         {
             Debug.LogWarning("0 printers available.");
@@ -398,16 +412,383 @@ public class PrintManager : MonoBehaviour
 
             Scene3ManagerScript.EnableMessagePanel();
 
-            return null;
+            Job.Status = PrintJobStatus.Failed;
+
+            Job.StatusMessage = "No compatible printer available.";
+
+            return false;
         }
 
 
+        //--------------------------------------------------
+        // "Print x of y" on the headers.
+        //--------------------------------------------------
+
+        for (int i = 0; i < Job.Documents.Count; i++)
+        {
+            Job.Documents[i].PrintOrdinal = i + 1;
+            Job.Documents[i].PrintsInOrder = Job.Documents.Count;
+        }
+
+
+        //--------------------------------------------------
+        // Total sheets of the order ( each print also has 1 header sheet ).
+        //--------------------------------------------------
+
+        int OrderSheets = 0;
+
+        foreach (PrintDocument Document in Job.Documents)
+        {
+            OrderSheets += Document.ContentSheets + 1;
+        }
+
+
+        bool Queued;
+
+        if (OrderSheets <= SheetLimit)
+        {
+            Queued = PlanAndQueue_Whole(Job, OrderSheets);
+        }
+        else
+        {
+            Queued = PlanAndQueue_Split(Job);
+        }
+
+
+        if (!Queued)
+        {
+            Job.Status = PrintJobStatus.Failed;
+
+            Job.StatusMessage = "No compatible printer available.";
+
+            Scene3ManagerScript.MessageText.text =
+                "Order of ID = " + Job.OrderID + " could not be printed." +
+                " This usually happens when no selected printer supports Duplex / Color Printing, or has insufficient number of pages left in tray.";
+
+            Scene3ManagerScript.EnableMessagePanel();
+
+            return false;
+        }
+
+
+        QueueManagerScript.RefreshQueuedOrders();
+
+        return true;
+    }
+
+
+    //Case 1 : the whole order goes to the printer which will be free the earliest.
+    private bool PlanAndQueue_Whole(PrintJob Job, int OrderSheets)
+    {
+        //Prints which the backend says are already printed ( the app was closed in the middle of this order ) are skipped.
+        foreach (PrintDocument Document in Job.Documents)
+        {
+            Document.BatchNumber = 1;
+            Document.TotalBatches = 1;
+
+            ApplySavedBatch(Job, Document);
+        }
+
+        Job.Documents.RemoveAll(Document => Document.Status == PrintDocumentStatus.Completed);
+
+        if (Job.Documents.Count == 0)
+        {
+            return CompleteWithoutPrinting(Job);
+        }
+
+        PrinterWorker Worker =
+            PickWorkerByLoad
+            (
+                OrderNeedsColor(Job),
+                OrderNeedsDuplex(Job),
+                PaperNeededForJob(Job),
+                SheetsOfJob(Job),
+                null,
+                null,
+                null,
+                null
+            );
+
+        if (Worker == null)
+        {
+            return false;
+        }
+
+        Job.PartNumber = 1;
+        Job.TotalParts = 1;
+
+        OrderProgress Progress = new OrderProgress();
+        Progress.Parts.Add(Job);
+        OrderProgressByID[Job.OrderID] = Progress;
+
+        Worker.Enqueue(Job);
+
+        Progress.AllPartsQueued = true;
+
+        ReportOrderTimes();
+
+        return true;
+    }
+
+
+    //One print of the order ( with all its batches ), which is going to ONE printer.
+    private class PrintUnit
+    {
+        public List<PrintDocument> Batches = new List<PrintDocument>();
+
+        //All sheets of the unit ( header sheets included ), used for the time.
+        public int Sheets;
+
+        //Sheets which must be in the tray when the unit starts ( the first batch only, the tray is refilled for the others ).
+        public int FirstBatchSheets;
+
+        //False if every batch of this print was already printed.
+        public bool HasPending;
+
+        public bool NeedsColor;
+        public bool NeedsDuplex;
+
+        public PrinterWorker Worker;
+    }
+
+
+    //Cases 2 and 3 : the prints are spread between the printers.
+    private bool PlanAndQueue_Split(PrintJob Job)
+    {
+        //--------------------------------------------------
+        // STEP 1: Cut every print into batches ( usually just 1 ).
+        //--------------------------------------------------
+
+        List<PrintUnit> Units = new List<PrintUnit>();
+
+        foreach (PrintDocument Original in Job.Documents)
+        {
+            PrintUnit Unit = new PrintUnit();
+
+            List<PrintPlanner.PlannedBatch> Planned = PrintPlanner.PlanBatches(Original.Print, SheetLimit);
+
+            foreach (PrintPlanner.PlannedBatch Batch in Planned)
+            {
+                PrintDocument Document = new PrintDocument(Original.Print);
+
+                Document.PrintOrdinal = Original.PrintOrdinal;
+                Document.PrintsInOrder = Original.PrintsInOrder;
+
+                Document.BatchNumber = Batch.BatchNumber;
+                Document.TotalBatches = Planned.Count;
+
+                Document.PageStart = Batch.PageStart;
+                Document.PageEnd = Batch.PageEnd;
+
+                Document.CopyFrom = Batch.CopyFrom;
+                Document.CopyTo = Batch.CopyTo;
+                Document.BatchCopies = Batch.Copies;
+
+                Document.BatchSheets = Batch.Sheets;
+
+                //Batches which the backend says are already printed are skipped.
+                ApplySavedBatch(Job, Document);
+
+                if (Batch.Sheets + 1 > SheetLimit)
+                {
+                    Debug.LogWarning
+                    (
+                        $"Print {Original.Print.PrintID} ( batch {Batch.BatchNumber} ) needs {Batch.Sheets + 1} sheets, " +
+                        $"which is over the limit of {SheetLimit}, but its pages can't be cut ( odd / even pages or more than 1 page per sheet )."
+                    );
+                }
+
+                Unit.Batches.Add(Document);
+
+                if (Document.Status != PrintDocumentStatus.Completed)
+                {
+                    Unit.Sheets += Batch.Sheets + 1;
+                }
+            }
+
+            PrintDocument FirstPending = null;
+
+            foreach (PrintDocument Batch in Unit.Batches)
+            {
+                if (Batch.Status != PrintDocumentStatus.Completed)
+                {
+                    FirstPending = Batch;
+
+                    break;
+                }
+            }
+
+            Unit.HasPending = FirstPending != null;
+
+            Unit.FirstBatchSheets = FirstPending != null ? FirstPending.ContentSheets + 1 : 0;
+
+            Unit.NeedsColor = Original.Print.Color == ColorEnum.Color;
+            Unit.NeedsDuplex = Original.Print.SideSelection == SideSelectionEnum.DoubleSided;
+
+            Units.Add(Unit);
+        }
+
+
+        //--------------------------------------------------
+        // STEP 2: Give every unit to a printer.
+        //
+        // The BIGGEST units are placed first ( then the small ones fill the gaps ), each one on the printer which would be
+        // done with it the earliest. Nothing is queued yet, so if some unit fits nowhere, the order is simply not queued.
+        //--------------------------------------------------
+
+        List<PrintUnit> BySize = Units.FindAll(Unit => Unit.HasPending);
+
+        if (BySize.Count == 0)
+        {
+            return CompleteWithoutPrinting(Job);
+        }
+
+        BySize.Sort((A, B) => B.Sheets.CompareTo(A.Sheets));
+
+        Dictionary<PrinterWorker, int> PlannedSheets = new Dictionary<PrinterWorker, int>();
+        Dictionary<PrinterWorker, int> PlannedPaper = new Dictionary<PrinterWorker, int>();
+
+        foreach (PrintUnit Unit in BySize)
+        {
+            PrinterWorker Worker =
+                PickWorkerByLoad
+                (
+                    Unit.NeedsColor,
+                    Unit.NeedsDuplex,
+                    Unit.FirstBatchSheets,
+                    Unit.Sheets,
+                    PlannedPaper,
+                    PlannedSheets,
+                    null,
+                    null
+                );
+
+            if (Worker == null)
+            {
+                return false;
+            }
+
+            Unit.Worker = Worker;
+
+            PlannedSheets[Worker] = (PlannedSheets.ContainsKey(Worker) ? PlannedSheets[Worker] : 0) + Unit.Sheets;
+            PlannedPaper[Worker] = (PlannedPaper.ContainsKey(Worker) ? PlannedPaper[Worker] : 0) + Unit.FirstBatchSheets;
+        }
+
+
+        //--------------------------------------------------
+        // STEP 3: One PrintJob ( part ) for each printer which got something, in the order of the printers.
+        //--------------------------------------------------
+
+        List<PrintJob> Parts = new List<PrintJob>();
+        List<PrinterWorker> PartWorkers = new List<PrinterWorker>();
+
+        foreach (PrinterWorker Worker in Workers)
+        {
+            PrintJob Part = null;
+
+            //Units are still in the order of the prints, so the prints of a part are in that order too.
+            foreach (PrintUnit Unit in Units)
+            {
+                if (Unit.Worker != Worker || !Unit.HasPending)
+                {
+                    continue;
+                }
+
+                if (Part == null)
+                {
+                    Part = new PrintJob();
+
+                    Part.OrderID = Job.OrderID;
+                    Part.UserID = Job.UserID;
+                    Part.Username = Job.Username;
+
+                    Part.Status = PrintJobStatus.Waiting;
+                    Part.StatusMessage = "Waiting...";
+                }
+
+                //Only the batches which still have to be printed.
+                foreach (PrintDocument Batch in Unit.Batches)
+                {
+                    if (Batch.Status != PrintDocumentStatus.Completed)
+                    {
+                        Part.Documents.Add(Batch);
+                    }
+                }
+            }
+
+            if (Part != null)
+            {
+                Parts.Add(Part);
+                PartWorkers.Add(Worker);
+            }
+        }
+
+        for (int i = 0; i < Parts.Count; i++)
+        {
+            Parts[i].PartNumber = i + 1;
+            Parts[i].TotalParts = Parts.Count;
+        }
+
+
+        //--------------------------------------------------
+        // STEP 4: Queue them.
+        //--------------------------------------------------
+
+        OrderProgress Progress = new OrderProgress();
+        Progress.Parts.AddRange(Parts);
+        OrderProgressByID[Job.OrderID] = Progress;
+
+        for (int i = 0; i < Parts.Count; i++)
+        {
+            PartWorkers[i].Enqueue(Parts[i]);
+        }
+
+        Progress.AllPartsQueued = true;
+
+        ReportOrderTimes();
+
+        Debug.Log
+        (
+            $"Order {Job.OrderID} is split into {Parts.Count} part(s) over {Parts.Count} printer(s)."
+        );
+
+        return true;
+    }
 
 
 
-        bool NeedsColor = OrderNeedsColor(Job);
-        bool NeedsDuplex = OrderNeedsDuplex(Job);
 
+    //========================================================================================================================
+    //Picks a printer BY LOAD ( not round-robin ) =
+    //
+    //Of all printers which can print the work ( working, supports the colour / duplex needed, has paper ), the one which would
+    //be done the EARLIEST is chosen. Its load =
+    //  the time of everything already waiting in its queue
+    //  + the time of the work already planned for it ( for this order, not queued yet )
+    //  + the time of this work.
+    //Printers which are equally loaded are chosen in turn ( starting from NextWorkerIndex ).
+    //
+    //PaperNeeded   = sheets which must be in the tray for this work to start.
+    //SheetsToPrint = all sheets of this work ( for the time ).
+    //PlannedPaper / PlannedSheets = what is already planned for each printer by the same order ( can be null ).
+    //AttemptedBy   = a PrintJob whose AttemptedPrinterIDs must be skipped ( can be null ).
+    //Skip          = a printer which must not be chosen ( can be null ).
+    //========================================================================================================================
+    private PrinterWorker PickWorkerByLoad
+    (
+        bool NeedsColor,
+        bool NeedsDuplex,
+        int PaperNeeded,
+        int SheetsToPrint,
+        Dictionary<PrinterWorker, int> PlannedPaper,
+        Dictionary<PrinterWorker, int> PlannedSheets,
+        PrintJob AttemptedBy,
+        PrinterWorker Skip
+    )
+    {
+        PrinterWorker Best = null;
+        int BestIndex = -1;
+        float BestLoad = float.MaxValue;
 
         for (int i = 0; i < Workers.Count; i++)
         {
@@ -415,47 +796,250 @@ public class PrintManager : MonoBehaviour
 
             PrinterWorker Candidate = Workers[Index];
 
-            if (Candidate == null)
+            if (Candidate == null || Candidate.Printer == null)
                 continue;
 
-            //To make sure the printer work the last time it was given a job.
+            if (Candidate == Skip)
+                continue;
+
+            //Never a printer which has already failed this job.
+            if (AttemptedBy != null && AttemptedBy.AttemptedPrinterIDs.Contains(Candidate.Printer.Name))
+                continue;
+
+            //To make sure the printer worked the last time it was given a job.
             if (!Candidate.WorkedLastTime)
                 continue;
 
-            //To make sure that if the Order has a print which required Duplex / Color support, the printer has it.
+            //To make sure that if the work needs Duplex / Color support, the printer has it.
             if (NeedsColor && !Candidate.Printer.SupportsColorPrinting)
                 continue;
 
             if (NeedsDuplex && !Candidate.Printer.SupportsDoubleSidedPrinting)
                 continue;
 
-            //To make sure that the printer has enough PagesLeft in the tray to print all documents in the order.
-            if (!CheckIf_PrinterHas_SufficientPagesFor_PrintJob(Candidate, Job))
+            //To make sure that the printer has enough PagesLeft in the tray ( other work planned for it by this order included ).
+            int AlreadyPlannedPaper = 0;
+
+            if (PlannedPaper != null && PlannedPaper.ContainsKey(Candidate))
+            {
+                AlreadyPlannedPaper = PlannedPaper[Candidate];
+            }
+
+            if (Candidate.Printer.PagesLeft < AlreadyPlannedPaper + PaperNeeded)
+            {
+                Debug.Log("Printer " + Candidate.Printer.Name + " has insufficient pages for this work.");
+
                 continue;
+            }
 
-            //Debug.Log
-            //(
-            //    $"Compatible printer selected = {Candidate.Printer.Name}"
-            //);
+            int AlreadyPlannedSheets = 0;
 
-            NextWorkerIndex = (Index + 1) % Workers.Count;
+            if (PlannedSheets != null && PlannedSheets.ContainsKey(Candidate))
+            {
+                AlreadyPlannedSheets = PlannedSheets[Candidate];
+            }
 
-            return Candidate;
+            float PPM = GetPPM(Candidate);
+
+            float Load = GetQueueSeconds(Candidate) + ((AlreadyPlannedSheets + SheetsToPrint) / PPM) * 60f;
+
+            //'<' ( and not '<=' ) so that on a tie the printer which comes first in the rotation keeps the work.
+            if (Load < BestLoad)
+            {
+                BestLoad = Load;
+                Best = Candidate;
+                BestIndex = Index;
+            }
         }
 
-        Debug.LogWarning
-        (
-            $"No printer supports this order. Color={NeedsColor}, Duplex={NeedsDuplex}"
-        );
+        if (Best != null)
+        {
+            Debug.Log
+            (
+                $"Compatible printer selected = {Best.Printer.Name} ( load after this work = {Mathf.RoundToInt(BestLoad)} s )"
+            );
 
-        Scene3ManagerScript.MessageText.text =
-            "Order of ID = " + Job.OrderID + " could not be printed." +
-            " This usually happens when no selected printer supports Duplex / Color Printing, or has insufficient number of pages left in tray.";
+            NextWorkerIndex = (BestIndex + 1) % Workers.Count;
+        }
 
-        Scene3ManagerScript.EnableMessagePanel();
-
-        return null;
+        return Best;
     }
+
+
+    //Copies what the backend knows about a batch ( its BatchID, and whether it is already printed ) into the PrintDocument.
+    private void ApplySavedBatch(PrintJob Job, PrintDocument Document)
+    {
+        if (Job.SavedBatches == null)
+        {
+            return;
+        }
+
+        foreach (SavedBatch Row in Job.SavedBatches)
+        {
+            if (Row.PrintID != Document.Print.PrintID || Row.BatchNumber != Document.BatchNumber)
+            {
+                continue;
+            }
+
+            Document.BatchID = Row.BatchID;
+
+            //Status 2 = printed. ( A batch which was 'printing' or 'failed' when the app closed is printed again from its start. )
+            if (Row.Status == 2)
+            {
+                Document.Status = PrintDocumentStatus.Completed;
+                Document.StatusMessage = "Already printed";
+                Document.TimeLeft = 0;
+            }
+
+            return;
+        }
+    }
+
+    //Everything of the order was already printed before the app was closed, only completing the order was left.
+    private bool CompleteWithoutPrinting(PrintJob Job)
+    {
+        Debug.Log($"Order {Job.OrderID}: every print is already printed, so the order is completed without printing again.");
+
+        StartCoroutine(Scene3BackendScript.CompletePrintedOrder(Job.OrderID));
+
+        return true;
+    }
+
+
+    //PrinterWorker calls these when a batch starts / finishes / fails, so the backend always knows how far an order got.
+    //Nothing happens for a batch which was not saved ( BatchID = 0 ).
+    public void ReportBatchStarted(PrintDocument Document)
+    {
+        if (Document.BatchID <= 0)
+        {
+            return;
+        }
+
+        StartCoroutine(PrintProgressApi.SetBatchStatus(Document.BatchID, 1, ""));
+        StartCoroutine(PrintProgressApi.SetPrintStatus(Document.Print.PrintID, 1));
+    }
+
+    public void ReportBatchFinished(PrintDocument Document)
+    {
+        if (Document.BatchID <= 0)
+        {
+            return;
+        }
+
+        StartCoroutine(PrintProgressApi.SetBatchStatus(Document.BatchID, 2, ""));
+
+        //Batches of a print are printed in order, so the last batch finishing means the whole print is printed.
+        if (Document.BatchNumber >= Document.TotalBatches)
+        {
+            StartCoroutine(PrintProgressApi.SetPrintStatus(Document.Print.PrintID, 2));
+        }
+    }
+
+    public void ReportBatchFailed(PrintDocument Document, string Reason)
+    {
+        if (Document.BatchID <= 0)
+        {
+            return;
+        }
+
+        StartCoroutine(PrintProgressApi.SetBatchStatus(Document.BatchID, 3, Reason));
+    }
+
+
+
+
+
+    //Sheets which must be in a printer's tray for a PrintJob to start.
+    //Only unfinished documents count, header sheets included. For a print which is split into batches only its FIRST
+    //unfinished batch counts, as the tray is refilled before the next batch ( PrinterWorker waits for that ).
+    private int PaperNeededForJob(PrintJob Job)
+    {
+        int Needed = 0;
+
+        HashSet<int> PrintsAlreadyCounted = new HashSet<int>();
+
+        foreach (PrintDocument Document in Job.Documents)
+        {
+            if (Document.Status == PrintDocumentStatus.Completed)
+            {
+                continue;
+            }
+
+            if (Document.IsBatched && !PrintsAlreadyCounted.Add(Document.Print.PrintID))
+            {
+                continue;
+            }
+
+            Needed += Document.ContentSheets + 1;
+        }
+
+        return Needed;
+    }
+
+    //Estimated seconds an unfinished document needs on a printer of this PPM ( header sheet included ).
+    private float EstimateDocumentSeconds(PrintDocument Document, int PPM)
+    {
+        return ((Document.ContentSheets + 1) / (float)PPM) * 60f;
+    }
+
+    //Estimated seconds a job still needs ( used when its estimate hasn't been calculated yet ).
+    private float EstimateJobSeconds(PrintJob Job, int PPM)
+    {
+        float Seconds = 0f;
+
+        bool HasUnfinished = false;
+
+        foreach (PrintDocument Document in Job.Documents)
+        {
+            if (Document.Status == PrintDocumentStatus.Completed)
+            {
+                continue;
+            }
+
+            HasUnfinished = true;
+
+            Seconds += EstimateDocumentSeconds(Document, PPM);
+        }
+
+        if (HasUnfinished)
+        {
+            Seconds += PaddingSeconds_PerOrder;
+        }
+
+        return Seconds;
+    }
+
+    //The time ( in seconds ) which one job still needs.
+    private float GetJobSecondsLeft(PrintJob Job, int PPM)
+    {
+        if (Job.Status == PrintJobStatus.Completed)
+        {
+            return 0f;
+        }
+
+        if (Job.Calculated_TimeForCompletion)
+        {
+            return Job.TimeLeft;
+        }
+
+        return EstimateJobSeconds(Job, PPM);
+    }
+
+    //The time ( in seconds ) which everything in a printer's queue still needs.
+    private float GetQueueSeconds(PrinterWorker Worker)
+    {
+        int PPM = GetPPM(Worker);
+
+        float Seconds = 0f;
+
+        foreach (PrintJob Job in Worker.Queue.Jobs)
+        {
+            Seconds += GetJobSecondsLeft(Job, PPM);
+        }
+
+        return Seconds;
+    }
+
     bool OrderNeedsColor(PrintJob Job)
     {
         foreach (PrintDocument Document in Job.Documents)
@@ -572,6 +1156,12 @@ public class PrintManager : MonoBehaviour
 
         foreach (PrintJob Job in JobsToRedistribute)
         {
+            //Another part of this order has already failed, so the whole order has been failed. Nothing to redistribute.
+            if (IsOrderFailed(Job.OrderID))
+            {
+                continue;
+            }
+
             PrinterWorker Worker =
                 PickNextWorker(Job);
 
@@ -590,11 +1180,9 @@ public class PrintManager : MonoBehaviour
                 );
 
 
-                Scene3BackendScript.SetOrderAsFailed(Job.OrderID, (GameObject)null);
-
-                //Same as in RerouteFailedJob(): this order is finished here, so it must not stay in ProcessingOrders
-                //( otherwise AutomaticPrinting would skip it forever if it is ever marked as Pending again ).
-                EndProcessingOrder(Job.OrderID);
+                //The whole order is failed ( its other parts are removed from the queues, it is removed from ProcessingOrders,
+                //and it is marked as Failed in the backend ).
+                FailOrder(Job.OrderID, "No working printer is available.");
 
                 continue;
             }
@@ -659,6 +1247,11 @@ public class PrintManager : MonoBehaviour
 
 
     //PickNextWorker() is called by RedistributeJobsFromWorker().
+    //It picks the printer for a job which has to move ( by load, like QueuePrintJob() ).
+    //
+    //NOTE = this used to call ClearAllPrinterQueues() when no printer matched. That is gone : with an order split into parts,
+    //it would have deleted the other parts of the order from the other printers' queues, and left the order stuck.
+    //FailOrder() ( called by the caller ) removes exactly what has to be removed.
     PrinterWorker PickNextWorker(PrintJob Job)
     {
         //This is to check if the Workers count is 0, if yes, we do not move ahead.
@@ -675,54 +1268,23 @@ public class PrintManager : MonoBehaviour
             return null;
         }
 
-
-
-
-
-        //This is to check if the order needs Color / Duplex printer.
-        bool NeedsColor = OrderNeedsColor(Job);
-        bool NeedsDuplex = OrderNeedsDuplex(Job);
-
-
-        //--------------------------------------------------
-        // Search all workers starting from the current
-        // round-robin position.
-        //
-        // Only printers marked as working are eligible.
-        //--------------------------------------------------
-
-        for (int i = 0; i < Workers.Count; i++)
-        {
-            int Index = (NextWorkerIndex + i) % Workers.Count;
-
-            PrinterWorker Candidate = Workers[Index];
-
-            if (Candidate == null)
-                continue;
-
-            if (!Candidate.WorkedLastTime)
-                continue;
-
-            if (NeedsColor && !Candidate.Printer.SupportsColorPrinting)
-                continue;
-
-            if (NeedsDuplex && !Candidate.Printer.SupportsDoubleSidedPrinting)
-                continue;
-
-            //To make sure that the printer has enough PagesLeft in the tray to print all documents in the order.
-            if (!CheckIf_PrinterHas_SufficientPagesFor_PrintJob(Candidate, Job))
-                continue;
-
-            Debug.Log
+        PrinterWorker Worker =
+            PickWorkerByLoad
             (
-                $"Compatible printer selected = {Candidate.Printer.Name}"
+                OrderNeedsColor(Job),
+                OrderNeedsDuplex(Job),
+                PaperNeededForJob(Job),
+                SheetsOfJob(Job),
+                null,
+                null,
+                null,
+                null
             );
 
-            NextWorkerIndex = (Index + 1) % Workers.Count;
-
-            return Candidate;
+        if (Worker != null)
+        {
+            return Worker;
         }
-
 
         //--------------------------------------------------
         // No compatible printer found.
@@ -734,9 +1296,6 @@ public class PrintManager : MonoBehaviour
             "This usually happens when no selected printer supports Duplex / Color Printing, or has insufficient number of pages left in tray."
         );
 
-        //Just to make sure that when no Printer is working and when the PrintingProcess is paused, all Queues are empty.
-        ClearAllPrinterQueues();
-
         Scene3ManagerScript.MessageText.text =
             "Order of ID = " + Job.OrderID + " could not be printed." +
             " This usually happens when no selected printer supports Duplex / Color Printing, or has insufficient number of pages left in tray.";
@@ -744,6 +1303,22 @@ public class PrintManager : MonoBehaviour
         Scene3ManagerScript.EnableMessagePanel();
 
         return null;
+    }
+
+    //All sheets ( header sheets included ) of the unfinished documents of a job.
+    private int SheetsOfJob(PrintJob Job)
+    {
+        int Sheets = 0;
+
+        foreach (PrintDocument Document in Job.Documents)
+        {
+            if (Document.Status != PrintDocumentStatus.Completed)
+            {
+                Sheets += Document.ContentSheets + 1;
+            }
+        }
+
+        return Sheets;
     }
 
 
@@ -854,17 +1429,9 @@ public class PrintManager : MonoBehaviour
                 Job;
 
 
-            EndProcessingOrder
-            (
-                Job.OrderID
-            );
-
-
-            //HomePageScript.PausePrinting();
-
-            Scene3BackendScript.SetOrderAsFailed(Job.OrderID, (GameObject)null);
-
-            QueueManagerScript.RefreshQueuedOrders();
+            //The whole order is failed ( its other parts are removed from the queues, it is removed from ProcessingOrders,
+            //and it is marked as Failed in the backend ).
+            FailOrder(Job.OrderID, Reason);
 
 
             return false;
@@ -928,10 +1495,8 @@ public class PrintManager : MonoBehaviour
     }
 
 
-    // Starts searching from the printer *after* the one that just failed
-    // (e.g. Printer#2 fails -> try Printer#3 next), skipping any printer
-    // already attempted for this specific job, and wrapping around.
-    // Same live-check approach as PickNextWorker - see comment there.
+    // Picks the printer for a job which failed on FailedWorker : never the failed printer, never a printer which has
+    // already attempted this job, and ( like QueuePrintJob() ) the one which would be done the earliest.
     PrinterWorker PickNextAvailableWorker
     (
         PrintJob Job,
@@ -943,109 +1508,17 @@ public class PrintManager : MonoBehaviour
             return null;
         }
 
-
-        int FailedIndex =
-            Workers.IndexOf(FailedWorker);
-
-
-        //--------------------------------------------------
-        // Search every printer after the failed printer,
-        // wrapping around.
-        //--------------------------------------------------
-
-        for (int i = 1; i <= Workers.Count; i++)
-        {
-            int Index =
-                (FailedIndex + i) % Workers.Count;
-
-
-            PrinterWorker Candidate =
-                Workers[Index];
-
-
-            if (Candidate == null)
-            {
-                continue;
-            }
-
-
-            //--------------------------------------------------
-            // Never retry the failed printer.
-            //--------------------------------------------------
-
-            if (Candidate == FailedWorker)
-            {
-                continue;
-            }
-
-
-            //--------------------------------------------------
-            // Never retry a printer that already attempted
-            // this particular order.
-            //--------------------------------------------------
-
-            if
-            (
-                Job.AttemptedPrinterIDs.Contains
-                (
-                    Candidate.Printer.Name
-                )
-            )
-            {
-                continue;
-            }
-
-
-            //--------------------------------------------------
-            // Printer must currently be considered working.
-            //--------------------------------------------------
-
-            if (!Candidate.WorkedLastTime)
-            {
-                Debug.Log
-                (
-                    $"Skipping {Candidate.Printer.Name} " +
-                    $"because WorkedLastTime = false."
-                );
-
-                continue;
-            }
-
-
-
-
-
-            bool NeedsColor = OrderNeedsColor(Job);
-            bool NeedsDuplex = OrderNeedsDuplex(Job);
-
-
-
-
-
-
-            //To make sure that if the Order has a print which required Duplex / Color support, the printer has it.
-            if (NeedsColor && !Candidate.Printer.SupportsColorPrinting)
-                continue;
-
-            if (NeedsDuplex && !Candidate.Printer.SupportsDoubleSidedPrinting)
-                continue;
-
-            //To make sure that the printer has enough PagesLeft in the tray to print all documents in the order.
-            if (!CheckIf_PrinterHas_SufficientPagesFor_PrintJob(Candidate, Job))
-                continue;
-
-
-
-
-            //--------------------------------------------------
-            // Found a valid printer.
-            //--------------------------------------------------
-
-            return Candidate;
-        }
-
-
-        return null;
+        return PickWorkerByLoad
+        (
+            OrderNeedsColor(Job),
+            OrderNeedsDuplex(Job),
+            PaperNeededForJob(Job),
+            SheetsOfJob(Job),
+            null,
+            null,
+            Job,
+            FailedWorker
+        );
     }
 
 
@@ -1058,18 +1531,10 @@ public class PrintManager : MonoBehaviour
 
 
     //Check if Worker -> Printer has enough pages for the PrintJob.
+    //Only the unfinished documents are counted, header sheets included, and only the first batch of a split print ( see PaperNeededForJob() ).
     public bool CheckIf_PrinterHas_SufficientPagesFor_PrintJob(PrinterWorker Candidate, PrintJob Job)
     {
-        int TotalSheetsNeededToPrint = 0;
-
-        foreach (PrintDocument Document in Job.Documents)
-        {
-            TotalSheetsNeededToPrint += (Document.Print.EffectiveSheets * Document.Print.Copies);
-
-            //Debug.Log("TotalSheetsNeededTPrint = " + TotalSheetsNeededToPrint);
-        }
-
-        //Debug.Log("Final TotalSheetsNeededTPrint = " + TotalSheetsNeededToPrint);
+        int TotalSheetsNeededToPrint = PaperNeededForJob(Job);
 
         //To make sure that the printer has enough PagesLeft in the tray to print all documents in the order.
         if (Candidate.Printer.PagesLeft < TotalSheetsNeededToPrint)
@@ -1287,6 +1752,9 @@ public class PrintManager : MonoBehaviour
                 Calculate_TimeForCompletion_ForJob(Job);
             }
         }
+
+        //The estimates are fresh now, so the backend gets the new RemainingTime of every queued order ( only if it changed ).
+        ReportOrderTimes();
     }
 
     private int GetPPM(PrinterWorker Worker)
@@ -1335,7 +1803,8 @@ public class PrintManager : MonoBehaviour
 
         float EstimatedPrintingTime = 0f;
 
-        int PagesUsed = (Document.Print.EffectiveSheets * Document.Print.Copies) + 1;
+        //ContentSheets = the sheets of THIS document ( copies included, and for a batch only its own part ). + 1 for the header.
+        int PagesUsed = Document.ContentSheets + 1;
         Document.PagesNeeded = PagesUsed;
 
         //Calculates EstimatedPrintingTime for a document using a Worker's PPM.
@@ -1564,6 +2033,252 @@ public class PrintManager : MonoBehaviour
 
             Job.TimeLeft = 0;
             Job.TimeLeft_Exhausted = true;
+        }
+    }
+
+
+
+    //======================================================================================================================
+    //Order progress / failing / time reporting for orders which are split into parts
+    //======================================================================================================================
+
+    //PrinterWorker calls this when a part ( PrintJob ) is completely printed.
+    //Returns true ONLY for the last part of an order, and only then the worker marks the order as completed.
+    //Returns false for the other parts, and for an order which has already failed.
+    public bool MarkPartFinished(PrintJob Part)
+    {
+        if (Part == null)
+        {
+            return false;
+        }
+
+        OrderProgress Progress;
+
+        if (!OrderProgressByID.TryGetValue(Part.OrderID, out Progress))
+        {
+            //Nothing is known about this order ( should not happen ), so it is handled like an order which isn't split.
+            Debug.LogWarning("MarkPartFinished(): no progress found for Order " + Part.OrderID + ", treating it as a single part.");
+
+            return true;
+        }
+
+        //This part belongs to an older run of the order ( e.g. it failed and was queued again ).
+        if (!Progress.Parts.Contains(Part))
+        {
+            return false;
+        }
+
+        if (Progress.Failed)
+        {
+            return false;
+        }
+
+        Progress.PartsFinished++;
+
+        Debug.Log
+        (
+            $"Order {Part.OrderID}: part {Part.PartNumber} of {Part.TotalParts} finished " +
+            $"( {Progress.PartsFinished} / {Progress.Parts.Count} )."
+        );
+
+        if (Progress.PartsFinished >= Progress.Parts.Count)
+        {
+            OrderProgressByID.Remove(Part.OrderID);
+
+            return true;
+        }
+
+        return false;
+    }
+
+
+    //True if this order has failed ( its parts must not be printed anymore ).
+    public bool IsOrderFailed(int OrderID)
+    {
+        OrderProgress Progress;
+
+        return OrderProgressByID.TryGetValue(OrderID, out Progress) && Progress.Failed;
+    }
+
+
+    //Fails a whole order =
+    //a. It is remembered as Failed ( kept in OrderProgressByID, so a part which is still printing can't complete it ).
+    //b. Its waiting parts are removed from every queue.
+    //c. It is removed from ProcessingOrders, and marked as Failed in the backend.
+    public void FailOrder(int OrderID, string Reason)
+    {
+        OrderProgress Progress;
+
+        if (!OrderProgressByID.TryGetValue(OrderID, out Progress))
+        {
+            Progress = new OrderProgress();
+
+            OrderProgressByID[OrderID] = Progress;
+        }
+
+        if (Progress.Failed)
+        {
+            return;
+        }
+
+        Progress.Failed = true;
+
+        Debug.LogWarning($"Order {OrderID} failed: {Reason}");
+
+        foreach (PrinterWorker Worker in Workers)
+        {
+            if (Worker != null)
+            {
+                Worker.Queue.RemoveWaitingJobsOfOrder(OrderID);
+            }
+        }
+
+        //This order is finished here, so it must not stay in ProcessingOrders
+        //( otherwise AutomaticPrinting would skip it forever if it is ever marked as Pending again ).
+        EndProcessingOrder(OrderID);
+
+        Scene3BackendScript.SetOrderAsFailed(OrderID, (GameObject)null);
+
+        QueueManagerScript.RefreshQueuedOrders();
+    }
+
+
+    //"Printer 2" - the position of a printer in the list of printers ( the same numbering as the Queue page ).
+    public int GetPrinterNumber(PrinterWorker Worker)
+    {
+        return Workers.IndexOf(Worker) + 1;
+    }
+
+
+    //Seconds until THIS PrintJob is done =
+    //the time left of every job ahead of it in the same queue + its own time left.
+    //Returns -1 if the job is not in any queue.
+    public int GetSecondsUntilJobDone(PrintJob Target)
+    {
+        foreach (PrinterWorker Worker in Workers)
+        {
+            if (Worker == null || !Worker.Queue.ContainsJob(Target))
+            {
+                continue;
+            }
+
+            int PPM = GetPPM(Worker);
+
+            float Seconds = 0f;
+
+            foreach (PrintJob Job in Worker.Queue.Jobs)
+            {
+                Seconds += GetJobSecondsLeft(Job, PPM);
+
+                if (Job == Target)
+                {
+                    return Mathf.CeilToInt(Seconds);
+                }
+            }
+        }
+
+        return -1;
+    }
+
+
+    //Seconds until the WHOLE order is done =
+    //the latest of its parts ( each part finishes after everything ahead of it in its own queue ).
+    //With one printer this is simply the sum. Returns -1 if no part of the order is in a queue.
+    public int GetSecondsUntilOrderDone(int OrderID)
+    {
+        float Longest = -1f;
+
+        foreach (PrinterWorker Worker in Workers)
+        {
+            if (Worker == null)
+            {
+                continue;
+            }
+
+            int PPM = GetPPM(Worker);
+
+            float Seconds = 0f;
+
+            foreach (PrintJob Job in Worker.Queue.Jobs)
+            {
+                Seconds += GetJobSecondsLeft(Job, PPM);
+
+                if (Job.OrderID == OrderID && Seconds > Longest)
+                {
+                    Longest = Seconds;
+                }
+            }
+        }
+
+        if (Longest < 0f)
+        {
+            return -1;
+        }
+
+        return Mathf.CeilToInt(Longest);
+    }
+
+
+    //Sends the RemainingTime ( whole minutes ) of every queued order to the backend, but only when it has changed.
+    //( This used to be done by QueuedOrder, i.e. only while the Queue page existed, and it ignored the jobs ahead in the same queue. )
+    //
+    //Never reports 0 for an order which isn't done : 0 means 'completed' in the backend. An order which is only a few seconds
+    //from done is reported as 1 minute, until it is really completed.
+    private void ReportOrderTimes()
+    {
+        if (Scene3BackendScript == null)
+        {
+            return;
+        }
+
+        foreach (KeyValuePair<int, OrderProgress> Entry in OrderProgressByID)
+        {
+            OrderProgress Progress = Entry.Value;
+            int OrderID = Entry.Key;
+
+            if (Progress.Failed || !Progress.AllPartsQueued)
+            {
+                continue;
+            }
+
+            int Seconds = GetSecondsUntilOrderDone(OrderID);
+
+            if (Seconds < 0)
+            {
+                continue;
+            }
+
+            int Minutes = Mathf.Max(1, Mathf.CeilToInt(Seconds / 60f));
+
+            if (Minutes == Progress.LastReportedMinutes)
+            {
+                continue;
+            }
+
+            Progress.LastReportedMinutes = Minutes;
+
+            Debug.Log("Order ID " + OrderID + " will be completed in " + Minutes + " mins.");
+
+            OrderProgress ReportedProgress = Progress;
+
+            StartCoroutine
+            (
+                Scene3BackendScript.UpdateOrderStatus_InBackend
+                (
+                    OrderID,
+                    Minutes,
+                    (Success) =>
+                    {
+                        if (!Success)
+                        {
+                            Debug.LogError("Update failed for OrderID = " + OrderID);
+
+                            //Sent again the next time the estimates are updated.
+                            ReportedProgress.LastReportedMinutes = int.MinValue;
+                        }
+                    }
+                )
+            );
         }
     }
 }

@@ -207,6 +207,56 @@ public class PrinterWorker
 
 
 
+            //--------------------------------------------------
+            // Another part of this order failed ( on another printer ), so the order has already been marked as Failed.
+            // Printing more of it would only waste paper, so this part is dropped.
+            //--------------------------------------------------
+
+            if (Manager.IsOrderFailed(Job.OrderID))
+            {
+                Debug.LogWarning
+                (
+                    $"[{Printer.Name}] Order {Job.OrderID} has failed, so part {Job.PartNumber} of {Job.TotalParts} is not printed anymore."
+                );
+
+                Job.Status = PrintJobStatus.Cancelled;
+                Job.StatusMessage = "Order failed.";
+
+                if (Queue.Peek() == Job)
+                {
+                    Queue.Dequeue();
+                }
+
+                IsPrinting = false;
+                Printer.IsBusy = false;
+
+                Manager.QueueManagerScript.RefreshQueuedOrders();
+
+                StartNextJob();
+                yield break;
+            }
+
+
+
+
+
+            //--------------------------------------------------
+            // The 2nd batch of a print onwards waits until the tray has enough paper again ( the first batch
+            // was checked when the order was queued ).
+            //--------------------------------------------------
+
+            yield return Manager.StartCoroutine
+            (
+                Coroutine_WaitForPaper(Job, Document)
+            );
+
+
+
+
+
+            //The backend is told that this batch started ( so after a restart, it is known how far the order got ).
+            Manager.ReportBatchStarted(Document);
+
             bool Success = false;
             string FailureMessage = "";
             PrintFailureType FailureType = PrintFailureType.None;
@@ -247,6 +297,8 @@ public class PrinterWorker
 
                 Document.Status = PrintDocumentStatus.Failed;
                 Document.StatusMessage = FailureMessage;
+
+                Manager.ReportBatchFailed(Document, FailureMessage);
 
 
 
@@ -344,6 +396,8 @@ public class PrinterWorker
             Document.StatusMessage = "Completed";
             Document.TimeLeft = 0;
 
+            Manager.ReportBatchFinished(Document);
+
             Debug.Log
             (
                 $"[{Printer.Name}] PrintID {Document.Print.PrintID} completed."
@@ -404,10 +458,22 @@ public class PrinterWorker
 
 
 
-        yield return Manager.StartCoroutine
-        (
-            Scene3BackendScript.CompletePrintedOrder(Job.OrderID)
-        );
+        //An order can be split into parts ( one for each printer ). It is only completed when its LAST part is done.
+        if (Manager.MarkPartFinished(Job))
+        {
+            yield return Manager.StartCoroutine
+            (
+                Scene3BackendScript.CompletePrintedOrder(Job.OrderID)
+            );
+        }
+        else
+        {
+            Debug.Log
+            (
+                $"[{Printer.Name}] Part {Job.PartNumber} of {Job.TotalParts} of Order {Job.OrderID} is done. " +
+                "The order is not completed yet ( other parts are still printing, or the order has failed )."
+            );
+        }
 
 
         SetPrinterAsWorking();
@@ -536,7 +602,7 @@ public class PrinterWorker
         string MergedPDFPath = "";
 
         //Empty when the header can be merged, else the reason why it can't.
-        string MergeBlocker = PdfMerger.GetMergeBlocker(Document.Print);
+        string MergeBlocker = PdfMerger.GetMergeBlocker(Document);
 
         if (MergeBlocker == "")
         {
@@ -560,9 +626,11 @@ public class PrinterWorker
                 HeaderPDFPath,
                 Document.Print.LocalPDFPath,
                 Document.Print.SideSelection == SideSelectionEnum.DoubleSided,
-                Document.Print.Copies,
+                Document.EffectiveCopies,
                 Document.Print.CollatedOrNot == CollatedOrNotEnum.Collated,
-                MergeOutputPath
+                MergeOutputPath,
+                Document.FirstPage,
+                Document.LastPage
             );
 
             yield return new WaitUntil(() => MergeTask.IsCompleted);
@@ -861,7 +929,8 @@ public class PrinterWorker
             Job.Username,
             Job.OrderID,
             Document.Print.PrintID,
-            Document.Print.PDFName
+            Document.Print.PDFName,
+            BuildHeaderInfo(Job, Document)
         );
 
         // Wait until the asynchronous generation task finishes.
@@ -1238,7 +1307,7 @@ public class PrinterWorker
             }
 
             //The job was removed from this queue while waiting ( e.g. the queues were cleared ), so there is nothing to wait for.
-            if (!Queue.ContainsOrder(Job.OrderID))
+            if (!Queue.ContainsJob(Job))
             {
                 Debug.LogWarning
                 (
@@ -1255,16 +1324,100 @@ public class PrinterWorker
 
 
 
+    //Details printed on the header of a document : "Print x of y", "Batch x of y", the pages / copies of the batch,
+    //and the printer ( only when the order is split between printers ).
+    PrintHeaderInfo BuildHeaderInfo(PrintJob Job, PrintDocument Document)
+    {
+        PrintHeaderInfo Info = new PrintHeaderInfo();
+
+        Info.PrintOrdinal = Document.PrintOrdinal;
+        Info.PrintsInOrder = Document.PrintsInOrder;
+
+        Info.BatchNumber = Document.BatchNumber;
+        Info.TotalBatches = Document.TotalBatches;
+
+        Info.PageStart = Document.FirstPage;
+        Info.PageEnd = Document.LastPage;
+        Info.TotalPages = Document.Print.Pages;
+
+        Info.CopyFrom = Document.CopyFrom;
+        Info.CopyTo = Document.CopyTo > 0 ? Document.CopyTo : Document.Print.Copies;
+        Info.TotalCopies = Document.Print.Copies;
+
+        //Worked out NOW ( and not when the order was queued ), so it is right even if the job was moved to another printer.
+        if (Job.TotalParts > 1)
+        {
+            Info.PrinterLabel = "Printer " + Manager.GetPrinterNumber(this) + " - " + Printer.Name;
+        }
+
+        return Info;
+    }
+
+
+
+    //Before the 2nd batch ( and later ) of a print, waits until the printer's tray has enough paper for it.
+    //While waiting, the job is Paused ( so its countdown stops ), and PagesLeft is read again every 2 seconds.
+    //It stops waiting if the job leaves the queue, or the order fails.
+    IEnumerator Coroutine_WaitForPaper(PrintJob Job, PrintDocument Document)
+    {
+        if (!Document.IsBatched || Document.BatchNumber <= 1)
+        {
+            yield break;
+        }
+
+        int SheetsNeeded = Document.ContentSheets + 1;
+
+        if (Printer.PagesLeft >= SheetsNeeded)
+        {
+            yield break;
+        }
+
+        Job.Status = PrintJobStatus.Paused;
+        Job.StatusMessage = $"[{Printer.Name}] Add paper: batch {Document.BatchNumber} of {Document.TotalBatches} needs {SheetsNeeded} sheets.";
+
+        Document.StatusMessage = "Waiting for paper...";
+
+        Debug.LogWarning
+        (
+            $"[{Printer.Name}] Order {Job.OrderID}, PrintID {Document.Print.PrintID}: waiting for paper " +
+            $"( needs {SheetsNeeded}, has {Printer.PagesLeft} )."
+        );
+
+        while (Printer.PagesLeft < SheetsNeeded)
+        {
+            if (!Queue.ContainsJob(Job) || Manager.IsOrderFailed(Job.OrderID))
+            {
+                yield break;
+            }
+
+            yield return new WaitForSeconds(2f);
+        }
+
+        Job.Status = PrintJobStatus.Printing;
+        Job.StatusMessage = "Printing...";
+
+        //The time spent waiting for paper must not be counted.
+        Job.LastTimeLeftUpdate = Time.realtimeSinceStartup;
+        Document.LastTimeLeftUpdate = Time.realtimeSinceStartup;
+    }
+
+
+
+
     //Tells the server how much paper a printed document used, and then updates this printer's PagesLeft ( locally ).
     //( This used to be done by Coroutine_WaitForPrintingDelay(), which was removed - PagesLeft was never updated after that. )
     void UpdatePaperUsage(PrintDocument Document)
     {
-        //EffectiveSheets accounts for pages per sheet.
-        //Copies accounts for the number of copies.
+        //ContentSheets accounts for pages per sheet, copies, and which part of the print this document is.
         //Add one sheet for the document header.
-        int PagesUsed =
-            (Document.Print.EffectiveSheets *
-             Document.Print.Copies) + 1;
+        //( For a batch, ContentSheets is only the sheets of that batch. )
+        int PagesUsed = Document.ContentSheets + 1;
+
+        //The tray is updated here AT ONCE ( the server's number replaces it a moment later ), so the next batch
+        //of a print never sees the old number of sheets.
+        Printer.PagesLeft = Mathf.Max(0, Printer.PagesLeft - PagesUsed);
+
+        Update_PagesLeftIndicator();
 
         Scene3BackendScript.PagesUsedUpdationProcess
         (
@@ -1434,7 +1587,7 @@ public class PrinterWorker
 
                 Manager.Scene3ManagerScript.GenerateNotification
                 (
-                    Notification_Manager.NotificationType.Caution, 
+                    Notification_Manager.NotificationType.Caution,
                     "Caution : " + Printer.Name + "'s paper supply is critically low."
                 );
             }
