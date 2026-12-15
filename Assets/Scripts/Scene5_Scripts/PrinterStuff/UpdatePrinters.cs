@@ -210,7 +210,10 @@ public class UpdatePrinters : MonoBehaviour
 
         //Script1.PrintAllPrinterDetails();
 
-        Scene5ManagerScript.DisableInvisiblePanel();
+        //Scene5ManagerScript.DisableInvisiblePanel();
+
+        Scene5ManagerScript.DisableAllPanels();
+        Scene5ManagerScript.EnableSettingsPanel();
 
         Scene5ManagerScript.MessageText.text = "Printer selection has been succesfully updated.";
         Scene5ManagerScript.EnableMessagePanel();

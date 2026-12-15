@@ -279,6 +279,9 @@ public class PrintPrices : MonoBehaviour
                     return;
                 }
 
+                Scene5ManagerScript.DisableAllPanels();
+                Scene5ManagerScript.EnableSettingsPanel();
+
                 Scene5ManagerScript.MessageText.text = "Pricing successfully updated.";
                 Scene5ManagerScript.EnableMessagePanel();
             }
