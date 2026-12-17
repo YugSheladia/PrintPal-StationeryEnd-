@@ -13,9 +13,9 @@ using UnityEngine.Networking;
 [System.Serializable]
 public class StationeryInfoWrapper
 {
-    public bool             Success;
-    public string           Message;
-    public StationeryInfo   StationeryInfoObject;
+    public bool Success;
+    public string Message;
+    public StationeryInfo StationeryInfoObject;
 }
 
 //Used for login verification.
@@ -48,7 +48,8 @@ public class StationeryInfoVerificationResponse
 public class Scene2Backend : MonoBehaviour
 {
     //ServerURL = 
-    public string ServerURL = "https://printpal-backend.onrender.com";
+    // NonSerialized: the Inspector must never override this with an old saved value.
+    [System.NonSerialized] public string ServerURL = "https://printpal-backend.onrender.com";
 
 
     //Script references =
@@ -56,7 +57,7 @@ public class Scene2Backend : MonoBehaviour
     [SerializeField] SelectPrinters SelectPrintersScript;
 
 
-    
+
     public StationeryInfoWrapper StationeryInfoWrapperObject = new StationeryInfoWrapper();
 
 
@@ -566,54 +567,47 @@ public class Scene2Backend : MonoBehaviour
     }
 
     public IEnumerator GetPrinters
-    (
-        System.Action<PrinterInfo[]> OnComplete
-    )
+(
+    System.Action<PrinterInfo[]> OnComplete
+)
     {
-        using (UnityWebRequest Request = UnityWebRequest.Get("https://printpal-backend.onrender.com/printers2"))
+        // Printers are read from THIS computer's Windows spooler, not from the server.
+        // Done on a background thread so Unity doesn't freeze while Windows answers.
+        System.Threading.Tasks.Task<List<PrinterInfo>> DiscoveryTask =
+            System.Threading.Tasks.Task.Run
+            (
+                () => WindowsPrinterDiscovery.GetPrinters()
+            );
+
+        while (!DiscoveryTask.IsCompleted)
         {
-            yield return Request.SendWebRequest();
-
-            if (Request.result != UnityWebRequest.Result.Success)
-            {
-                Debug.LogError(
-                    "Failed to get printers: " + Request.error
-                );
-
-                OnComplete?.Invoke(null);
-                yield break;
-            }
-
-            string ResponseText = Request.downloadHandler.text;
-
-            Debug.Log("Raw Printers2 response = " + ResponseText);
-
-            PrintersResponse Response =
-                JsonUtility.FromJson<PrintersResponse>(ResponseText);
-
-            if (Response == null)
-            {
-                Debug.LogError("Printer response is null.");
-                OnComplete?.Invoke(null);
-                yield break;
-            }
-
-            if (!Response.success)
-            {
-                Debug.LogError(Response.message);
-                OnComplete?.Invoke(null);
-                yield break;
-            }
-
-            if (Response.printers == null)
-            {
-                Debug.LogError("Printers array is null.");
-                OnComplete?.Invoke(null);
-                yield break;
-            }
-
-            OnComplete?.Invoke(Response.printers);
+            yield return null;
         }
+
+        if (DiscoveryTask.IsFaulted)
+        {
+            Debug.LogError
+            (
+                "Failed to get printers: " + DiscoveryTask.Exception?.GetBaseException().Message
+            );
+
+            OnComplete?.Invoke(null);
+            yield break;
+        }
+
+        List<PrinterInfo> FoundPrinters = DiscoveryTask.Result;
+
+        if (FoundPrinters == null)
+        {
+            Debug.LogError("Printer list is null.");
+
+            OnComplete?.Invoke(null);
+            yield break;
+        }
+
+        Debug.Log("Found " + FoundPrinters.Count + " printer(s) on this computer.");
+
+        OnComplete?.Invoke(FoundPrinters.ToArray());
     }
 
 

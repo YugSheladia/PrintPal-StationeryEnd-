@@ -14,9 +14,10 @@ public class Scene5Backend : MonoBehaviour
 {
     //Script references =
     [SerializeField] Scene5Manager Scene5ManagerScript;
-    
+
     //Server URL =
-    public string ServerURL = "https://printpal-backend.onrender.com";
+    // NonSerialized: the Inspector must never override this with an old saved value.
+    [System.NonSerialized] public string ServerURL = "https://printpal-backend.onrender.com";
 
 
 
@@ -25,62 +26,48 @@ public class Scene5Backend : MonoBehaviour
 
 
 
-    //To get all printers connected to the PC using a server request.
+    //To get all printers installed on THIS computer.
+    //They are read straight from the Windows spooler (WindowsPrinterDiscovery), not from the server.
     public IEnumerator GetPrinters(System.Action<Scene2Backend.PrinterInfo[]> OnComplete)
     {
-        using (UnityWebRequest Request = UnityWebRequest.Get("https://printpal-backend.onrender.com/printers2"))
+        //Done on a background thread so Unity doesn't freeze while Windows answers.
+        System.Threading.Tasks.Task<List<Scene2Backend.PrinterInfo>> DiscoveryTask =
+            System.Threading.Tasks.Task.Run
+            (
+                () => WindowsPrinterDiscovery.GetPrinters()
+            );
+
+        while (!DiscoveryTask.IsCompleted)
         {
-            yield return Request.SendWebRequest();
-
-            if (Request.result != UnityWebRequest.Result.Success)
-            {
-                Debug.LogError
-                (
-                    "Failed to get printers: " +
-                    Request.error
-                );
-
-                OnComplete?.Invoke(null);
-
-                yield break;
-            }
-
-            string ResponseText = Request.downloadHandler.text;
-
-            Debug.Log("Raw = " + ResponseText);
-
-            Scene2Backend.PrintersResponse Response =
-                JsonUtility.FromJson<Scene2Backend.PrintersResponse>(ResponseText);
-
-            if (Response == null)
-            {
-                Debug.LogError("Printer response is null.");
-
-                OnComplete?.Invoke(null);
-
-                yield break;
-            }
-
-            if (!Response.success)
-            {
-                Debug.LogError(Response.message);
-
-                OnComplete?.Invoke(null);
-
-                yield break;
-            }
-
-            if (Response.printers == null)
-            {
-                Debug.LogError("Printers array is null.");
-
-                OnComplete?.Invoke(null);
-
-                yield break;
-            }
-
-            OnComplete?.Invoke(Response.printers);
+            yield return null;
         }
+
+        if (DiscoveryTask.IsFaulted)
+        {
+            Debug.LogError
+            (
+                "Failed to get printers: " + DiscoveryTask.Exception?.GetBaseException().Message
+            );
+
+            OnComplete?.Invoke(null);
+
+            yield break;
+        }
+
+        List<Scene2Backend.PrinterInfo> FoundPrinters = DiscoveryTask.Result;
+
+        if (FoundPrinters == null)
+        {
+            Debug.LogError("Printer list is null.");
+
+            OnComplete?.Invoke(null);
+
+            yield break;
+        }
+
+        Debug.Log("Found " + FoundPrinters.Count + " printer(s) on this computer.");
+
+        OnComplete?.Invoke(FoundPrinters.ToArray());
     }
 
 
@@ -109,6 +96,7 @@ public class Scene5Backend : MonoBehaviour
             Debug.LogError(request.error);
 
             Scene5ManagerScript.MessageText.text = "Failed to retrieve approved printers\nTry again later.";
+            Scene5ManagerScript.EnableMessagePanel();
 
             OnComplete?.Invoke(false);
             yield break;
@@ -131,6 +119,7 @@ public class Scene5Backend : MonoBehaviour
             Debug.LogError("Failed to retrieve approved printers.");
 
             Scene5ManagerScript.MessageText.text = "Failed to retrieve approved printers\nTry again later.";
+            Scene5ManagerScript.EnableMessagePanel();
 
             OnComplete?.Invoke(false);
             yield break;

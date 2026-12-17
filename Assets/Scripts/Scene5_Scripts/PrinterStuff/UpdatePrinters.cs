@@ -72,6 +72,8 @@ public class UpdatePrinters : MonoBehaviour
                         Scene5ManagerScript.MessageText.text =
                             "No connected printers were found\nMake sure all printers are connected ( via USB or Bluetooth )";
 
+                        Scene5ManagerScript.EnableMessagePanel();
+
                         OnComplete?.Invoke(false);
                         return;
                     }
@@ -207,10 +209,6 @@ public class UpdatePrinters : MonoBehaviour
 
             yield break;
         }
-
-        //Script1.PrintAllPrinterDetails();
-
-        //Scene5ManagerScript.DisableInvisiblePanel();
 
         Scene5ManagerScript.DisableAllPanels();
         Scene5ManagerScript.EnableSettingsPanel();

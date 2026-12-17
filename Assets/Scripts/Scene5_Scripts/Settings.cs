@@ -44,7 +44,7 @@ public class Settings : MonoBehaviour
                     if (!Result)
                     {
                         Scene5ManagerScript.DisableAllPanels();
-                        Scene5ManagerScript.EnableMessagePanel();
+                        //Scene5ManagerScript.EnableMessagePanel();
 
                         return;
                     }
@@ -99,14 +99,12 @@ public class Settings : MonoBehaviour
                     Scene5ManagerScript.DisableAllPanels();
 
                     Scene5ManagerScript.EnableUpdatePrintersPanel();
-                    Scene5ManagerScript.EnableMessagePanel();
                 }
                 else
                 {
                     Scene5ManagerScript.DisableAllPanels();
 
                     Scene5ManagerScript.EnableSettingsPanel();
-                    Scene5ManagerScript.EnableMessagePanel();
                 }
             }
         );
