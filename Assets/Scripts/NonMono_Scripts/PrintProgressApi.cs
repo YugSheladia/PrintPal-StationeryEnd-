@@ -81,7 +81,7 @@ public class OrderProgressRequest
 //as it always was ( from the start, without saving its progress ).
 public static class PrintProgressApi
 {
-    private const string ServerURL = "http://localhost:3000";
+    private const string ServerURL = "https://printpal-backend.onrender.com";
 
 
 

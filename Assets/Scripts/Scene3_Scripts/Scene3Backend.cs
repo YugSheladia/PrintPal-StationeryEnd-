@@ -352,7 +352,7 @@ public class Scene3Backend : MonoBehaviour
     //To check if the app is connected to the server or not =
     public IEnumerator CheckServer(System.Action<bool> OnComplete)
     {
-        using (UnityWebRequest request = UnityWebRequest.Get("http://localhost:3000/health"))
+        using (UnityWebRequest request = UnityWebRequest.Get("https://printpal-backend.onrender.com/health"))
         {
             yield return request.SendWebRequest();
 
@@ -390,7 +390,7 @@ public class Scene3Backend : MonoBehaviour
         });
 
         using (UnityWebRequest request = new UnityWebRequest(
-            "http://localhost:3000/stationery/operational/" + stationeryID,
+            "https://printpal-backend.onrender.com/stationery/operational/" + stationeryID,
             "PUT"))
         {
             byte[] body = System.Text.Encoding.UTF8.GetBytes(json);
@@ -455,7 +455,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = UnityWebRequest.Get
         (
-            $"http://localhost:3000/orders/pending?StationeryID={StationeryID}"
+            $"https://printpal-backend.onrender.com/orders/pending?StationeryID={StationeryID}"
         );
 
 
@@ -549,7 +549,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = UnityWebRequest.Get
         (
-            $"http://localhost:3000/orders/completed?StationeryID={StationeryID}"
+            $"https://printpal-backend.onrender.com/orders/completed?StationeryID={StationeryID}"
         );
 
         yield return request.SendWebRequest();
@@ -651,7 +651,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = UnityWebRequest.Get
         (
-            $"http://localhost:3000/orders/collected?StationeryID={StationeryID}"
+            $"https://printpal-backend.onrender.com/orders/collected?StationeryID={StationeryID}"
         );
 
         yield return request.SendWebRequest();
@@ -753,7 +753,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = UnityWebRequest.Get
         (
-            $"http://localhost:3000/orders/failed?StationeryID={StationeryID}"
+            $"https://printpal-backend.onrender.com/orders/failed?StationeryID={StationeryID}"
         );
 
         yield return request.SendWebRequest();
@@ -855,7 +855,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = UnityWebRequest.Get
         (
-            $"http://localhost:3000/stationeryOrders/archived?StationeryID={StationeryID}"
+            $"https://printpal-backend.onrender.com/stationeryOrders/archived?StationeryID={StationeryID}"
         );
 
         yield return request.SendWebRequest();
@@ -958,7 +958,7 @@ public class Scene3Backend : MonoBehaviour
         {
             UnityWebRequest request = UnityWebRequest.Get
             (
-                "http://localhost:3000/prints/order/"
+                "https://printpal-backend.onrender.com/prints/order/"
                 + Order.OrderID
             );
 
@@ -1033,7 +1033,7 @@ public class Scene3Backend : MonoBehaviour
         {
             UnityWebRequest request = UnityWebRequest.Get
             (
-                "http://localhost:3000/settings/print/"
+                "https://printpal-backend.onrender.com/settings/print/"
                 + Print.PrintID
             );
 
@@ -1105,7 +1105,7 @@ public class Scene3Backend : MonoBehaviour
         {
             UnityWebRequest request = UnityWebRequest.Get
             (
-                "http://localhost:3000/bill/print/"
+                "https://printpal-backend.onrender.com/bill/print/"
                 + Print.PrintID
             );
 
@@ -1319,7 +1319,7 @@ public class Scene3Backend : MonoBehaviour
     }
     public IEnumerator GetUsername(OrderSummary Order)
     {
-        UnityWebRequest request = UnityWebRequest.Get("http://localhost:3000/user/" + Order.UserID);
+        UnityWebRequest request = UnityWebRequest.Get("https://printpal-backend.onrender.com/user/" + Order.UserID);
 
         yield return request.SendWebRequest();
 
@@ -1528,7 +1528,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = new UnityWebRequest
         (
-            "http://localhost:3000/order/pending",
+            "https://printpal-backend.onrender.com/order/pending",
             "POST"
         );
 
@@ -1571,7 +1571,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = new UnityWebRequest
         (
-            "http://localhost:3000/order/completed",
+            "https://printpal-backend.onrender.com/order/completed",
             "POST"
         );
 
@@ -1614,7 +1614,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = new UnityWebRequest
         (
-            "http://localhost:3000/order/collected",
+            "https://printpal-backend.onrender.com/order/collected",
             "POST"
         );
 
@@ -1657,7 +1657,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = new UnityWebRequest
         (
-            "http://localhost:3000/order/failed",
+            "https://printpal-backend.onrender.com/order/failed",
             "POST"
         );
 
@@ -1700,7 +1700,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = new UnityWebRequest
         (
-            "http://localhost:3000/order/stationery-unarchive",
+            "https://printpal-backend.onrender.com/order/stationery-unarchive",
             "POST"
         );
 
@@ -1770,7 +1770,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = new UnityWebRequest
         (
-            "http://localhost:3000/order/stationery-archive",
+            "https://printpal-backend.onrender.com/order/stationery-archive",
             "POST"
         );
 
@@ -1835,7 +1835,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = UnityWebRequest.Get
         (
-            $"http://localhost:3000/SearchByOrderID?StationeryID={StationeryID}&OrderID={OrderID}"
+            $"https://printpal-backend.onrender.com/SearchByOrderID?StationeryID={StationeryID}&OrderID={OrderID}"
         );
 
         yield return request.SendWebRequest();
@@ -1939,7 +1939,7 @@ public class Scene3Backend : MonoBehaviour
 
         UnityWebRequest request = UnityWebRequest.Get
         (
-            $"http://localhost:3000/SearchByUserID?StationeryID={StationeryID}&UserID={UserID}"
+            $"https://printpal-backend.onrender.com/SearchByUserID?StationeryID={StationeryID}&UserID={UserID}"
         );
 
         yield return request.SendWebRequest();
@@ -2122,7 +2122,7 @@ public class Scene3Backend : MonoBehaviour
     {
         UnityWebRequest request = UnityWebRequest.Get
         (
-            $"http://localhost:3000/orders/count/{status}?StationeryID={Script1.StationeryInfoObject.StationeryID}"
+            $"https://printpal-backend.onrender.com/orders/count/{status}?StationeryID={Script1.StationeryInfoObject.StationeryID}"
         );
 
         yield return request.SendWebRequest();
@@ -2186,7 +2186,7 @@ public class Scene3Backend : MonoBehaviour
     public IEnumerator GetAllTimeStationeryEarnings(int StationeryID)
     {
         UnityWebRequest request = UnityWebRequest.Get(
-            $"http://localhost:3000/analytics/stationeryEarnings?StationeryID={StationeryID}"
+            $"https://printpal-backend.onrender.com/analytics/stationeryEarnings?StationeryID={StationeryID}"
         );
 
         yield return request.SendWebRequest();
@@ -2224,7 +2224,7 @@ public class Scene3Backend : MonoBehaviour
     {
         UnityWebRequest request = UnityWebRequest.Get
         (
-            $"http://localhost:3000/analytics/stationery/todayEarnings?StationeryID={StationeryID}"
+            $"https://printpal-backend.onrender.com/analytics/stationery/todayEarnings?StationeryID={StationeryID}"
         );
 
         yield return request.SendWebRequest();
@@ -2290,7 +2290,7 @@ public class Scene3Backend : MonoBehaviour
     public IEnumerator GetPrintPalEarnings()
     {
         UnityWebRequest request = UnityWebRequest.Get(
-            "http://localhost:3000/analytics/printpalEarnings"
+            "https://printpal-backend.onrender.com/analytics/printpalEarnings"
         );
 
         yield return request.SendWebRequest();
@@ -2328,7 +2328,7 @@ public class Scene3Backend : MonoBehaviour
     public IEnumerator GetTotalRevenue()
     {
         UnityWebRequest request = UnityWebRequest.Get(
-            "http://localhost:3000/analytics/totalRevenue"
+            "https://printpal-backend.onrender.com/analytics/totalRevenue"
         );
 
         yield return request.SendWebRequest();
@@ -2471,7 +2471,7 @@ public class Scene3Backend : MonoBehaviour
     {
         UnityWebRequest Request = UnityWebRequest.Get
         (
-            "http://localhost:3000/stationery/30Days/revenue/" +
+            "https://printpal-backend.onrender.com/stationery/30Days/revenue/" +
             StationeryID
         );
 
@@ -2818,7 +2818,7 @@ public class Scene3Backend : MonoBehaviour
 
     //Required class definitions =
 
-    private const string ServerURL = "http://localhost:3000";
+    private const string ServerURL = "https://printpal-backend.onrender.com";
 
     [System.Serializable]
     public class ValidatePrintRequest
@@ -3172,7 +3172,7 @@ public class Scene3Backend : MonoBehaviour
 
         using (UnityWebRequest Request = UnityWebRequest.Get
         (
-            "http://localhost:3000/download/" + PrintID
+            "https://printpal-backend.onrender.com/download/" + PrintID
         ))
         {
             Request.downloadHandler = new DownloadHandlerFile(SavePath);
@@ -3568,7 +3568,7 @@ public class Scene3Backend : MonoBehaviour
 
         using (UnityWebRequest request = new UnityWebRequest
         (
-            "http://localhost:3000/stationery/printer/pages-used/" + StationeryPrinterID,
+            "https://printpal-backend.onrender.com/stationery/printer/pages-used/" + StationeryPrinterID,
             "PUT")
         )
         {
@@ -3620,7 +3620,7 @@ public class Scene3Backend : MonoBehaviour
     )
     {
         using (UnityWebRequest request = UnityWebRequest.Get(
-            "http://localhost:3000/stationery/printer/pages-left/" + StationeryPrinterID))
+            "https://printpal-backend.onrender.com/stationery/printer/pages-left/" + StationeryPrinterID))
         {
 
             yield return request.SendWebRequest();
@@ -3690,7 +3690,7 @@ public class Scene3Backend : MonoBehaviour
     )
     {
         using (UnityWebRequest request = UnityWebRequest.Put(
-            "http://localhost:3000/stationery/printer/refill/" + StationeryPrinterID,
+            "https://printpal-backend.onrender.com/stationery/printer/refill/" + StationeryPrinterID,
             ""))
         {
             request.downloadHandler = new DownloadHandlerBuffer();
@@ -3764,7 +3764,7 @@ public class Scene3Backend : MonoBehaviour
     {
         using (UnityWebRequest request = UnityWebRequest.Get
         (
-            "http://localhost:3000/printers/capabilities"
+            "https://printpal-backend.onrender.com/printers/capabilities"
         ))
         {
             request.downloadHandler = new DownloadHandlerBuffer();
@@ -3926,7 +3926,7 @@ public class Scene3Backend : MonoBehaviour
         System.Action<bool> OnComplete
     )
     {
-        string URL = "http://localhost:3000/order/update-time-left";
+        string URL = "https://printpal-backend.onrender.com/order/update-time-left";
 
         UpdateOrder_RemainingTime_Request Request = new UpdateOrder_RemainingTime_Request
         {

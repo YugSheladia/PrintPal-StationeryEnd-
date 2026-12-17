@@ -50,7 +50,7 @@ public class Scene4Backend : MonoBehaviour
         byte[] UpdatedStationeryInfoRaw = System.Text.Encoding.UTF8.GetBytes(UpdatedStationeryInfoJSON);
 
         UnityWebRequest request = new UnityWebRequest(
-                                                        "http://localhost:3000/update-stationeryUser",
+                                                        "https://printpal-backend.onrender.com/update-stationeryUser",
                                                         "POST"
                                                      );
 
@@ -129,7 +129,7 @@ public class Scene4Backend : MonoBehaviour
     //To recieve a stationery's info.
     public IEnumerator GetStationeryInfoFromServer ( System.Action<bool> OnComplete )
     {
-        UnityWebRequest request = UnityWebRequest.Get("http://localhost:3000/stationeryInfo/" + Script1.StationeryInfoObject.PhoneNumber); 
+        UnityWebRequest request = UnityWebRequest.Get("https://printpal-backend.onrender.com/stationeryInfo/" + Script1.StationeryInfoObject.PhoneNumber); 
 
         yield return request.SendWebRequest();
 

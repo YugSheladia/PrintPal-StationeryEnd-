@@ -48,7 +48,7 @@ public class StationeryInfoVerificationResponse
 public class Scene2Backend : MonoBehaviour
 {
     //ServerURL = 
-    public string ServerURL = "http://localhost:3000";
+    public string ServerURL = "https://printpal-backend.onrender.com";
 
 
     //Script references =
@@ -78,7 +78,7 @@ public class Scene2Backend : MonoBehaviour
 
         UnityWebRequest request = new UnityWebRequest
         (
-            "http://localhost:3000/stationeryLogin",
+            "https://printpal-backend.onrender.com/stationeryLogin",
             "POST"
         );
 
@@ -198,7 +198,7 @@ public class Scene2Backend : MonoBehaviour
     {
         UnityWebRequest request = UnityWebRequest.Get
         (
-            "http://localhost:3000/stationeryInfo/" + PhoneNumber
+            "https://printpal-backend.onrender.com/stationeryInfo/" + PhoneNumber
         );
 
         yield return request.SendWebRequest();
@@ -280,7 +280,7 @@ public class Scene2Backend : MonoBehaviour
     {
         UnityWebRequest request = UnityWebRequest.Get
         (
-            "http://localhost:3000/stationery/printers/" + StationeryID
+            "https://printpal-backend.onrender.com/stationery/printers/" + StationeryID
         );
 
         yield return request.SendWebRequest();
@@ -397,7 +397,7 @@ public class Scene2Backend : MonoBehaviour
 
         UnityWebRequest request = new UnityWebRequest
         (
-            "http://localhost:3000/stationeryPhoneNumberAvailability",
+            "https://printpal-backend.onrender.com/stationeryPhoneNumberAvailability",
             "POST"
         );
 
@@ -482,7 +482,7 @@ public class Scene2Backend : MonoBehaviour
 
         UnityWebRequest request = new UnityWebRequest
         (
-            "http://localhost:3000/create-stationeryUser",
+            "https://printpal-backend.onrender.com/create-stationeryUser",
             "POST"
         );
 
@@ -570,7 +570,7 @@ public class Scene2Backend : MonoBehaviour
         System.Action<PrinterInfo[]> OnComplete
     )
     {
-        using (UnityWebRequest Request = UnityWebRequest.Get("http://localhost:3000/printers2"))
+        using (UnityWebRequest Request = UnityWebRequest.Get("https://printpal-backend.onrender.com/printers2"))
         {
             yield return Request.SendWebRequest();
 

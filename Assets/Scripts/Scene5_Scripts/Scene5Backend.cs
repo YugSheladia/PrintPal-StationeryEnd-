@@ -16,7 +16,7 @@ public class Scene5Backend : MonoBehaviour
     [SerializeField] Scene5Manager Scene5ManagerScript;
     
     //Server URL =
-    public string ServerURL = "http://localhost:3000";
+    public string ServerURL = "https://printpal-backend.onrender.com";
 
 
 
@@ -28,7 +28,7 @@ public class Scene5Backend : MonoBehaviour
     //To get all printers connected to the PC using a server request.
     public IEnumerator GetPrinters(System.Action<Scene2Backend.PrinterInfo[]> OnComplete)
     {
-        using (UnityWebRequest Request = UnityWebRequest.Get("http://localhost:3000/printers2"))
+        using (UnityWebRequest Request = UnityWebRequest.Get("https://printpal-backend.onrender.com/printers2"))
         {
             yield return Request.SendWebRequest();
 
@@ -99,7 +99,7 @@ public class Scene5Backend : MonoBehaviour
     {
         UnityWebRequest request = UnityWebRequest.Get
         (
-            "http://localhost:3000/stationery/printers/" + StationeryID
+            "https://printpal-backend.onrender.com/stationery/printers/" + StationeryID
         );
 
         yield return request.SendWebRequest();
@@ -327,7 +327,7 @@ public class Scene5Backend : MonoBehaviour
     )
     {
         using (UnityWebRequest request = UnityWebRequest.Get(
-            "http://localhost:3000/stationery/pricing/" + stationeryID))
+            "https://printpal-backend.onrender.com/stationery/pricing/" + stationeryID))
         {
             yield return request.SendWebRequest();
 
@@ -459,7 +459,7 @@ public class Scene5Backend : MonoBehaviour
         });
 
         using (UnityWebRequest request = new UnityWebRequest(
-            "http://localhost:3000/stationery/pricing",
+            "https://printpal-backend.onrender.com/stationery/pricing",
             "POST"))
         {
             byte[] body = System.Text.Encoding.UTF8.GetBytes(json);
