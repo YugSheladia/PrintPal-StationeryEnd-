@@ -111,7 +111,9 @@ public static class PdfMerger
         int PageEnd = 0
     )
     {
-        return Task.Run<string>(() =>
+        //The lambda is cast to Func<string> explicitly: without PRINTPAL_PDFSHARP its body only throws,
+        //and the compiler could not tell Task.Run(Func<string>) from Task.Run(Func<Task<string>>).
+        return Task.Run<string>((Func<string>)(() =>
         {
 #if PRINTPAL_PDFSHARP
             int CopyCount = Math.Max(1, Copies);
@@ -259,7 +261,7 @@ public static class PdfMerger
                 "PDFsharp is not enabled ( PRINTPAL_PDFSHARP is not defined )."
             );
 #endif
-        });
+        }));
     }
 
 
