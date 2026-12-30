@@ -87,7 +87,7 @@ public static class PrintProgressApi
 
 
 
-    //Called ( with 'yield return' ) by Scene3Backend.CreatePrintJob() right BEFORE the job is queued.
+    //Called ( with 'yield return' ) by Scene2Backend.CreatePrintJob() right BEFORE the job is queued.
     //
     //1. Works out how every print of the order will be split ( PrintPlanner ).
     //2. Asks the backend what it already knows about this order.

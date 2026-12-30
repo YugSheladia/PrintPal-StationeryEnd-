@@ -1,4 +1,4 @@
-//namespaces = 
+//namespaces =
 using UnityEngine;
 using TMPro;
 using System.Collections;
@@ -7,58 +7,30 @@ using System.Collections;
 
 
 
-//A class used to store info about a stationery.
-[System.Serializable]
-public class StationeryInfo
-{
-    public int    StationeryID;
-
-    public string PhoneNumber;
-    public string Password;
-
-    public string StationeryName;
-    public string StationeryLocation;
-    public string UPINumber;
-    public string Email;
-
-    //public bool AutomaticPrinting = false;
-
-    public bool IsOperational;
-
-    public StationeryInfo() { }
-
-    public void PrintStationeryDetails()
-    {
-        Debug.Log("StationeryID             = " + StationeryID          +
-                  "\nPhone Number           = " + PhoneNumber           +
-                  "\nPassword               = " + Password              +
-                  "\nStationery Name        = " + StationeryName        +
-                  "\nStationery Location    = " + StationeryLocation    +
-                  "\nUPI Number             = " + UPINumber             + 
-                  "\nEmail                  = " + Email                 +
-                  "\nIsOperational          = " + IsOperational);
-    }
-}
-
-
-
-
-
-
-
 public class Scene2Manager : MonoBehaviour
 {
-    //Panels of Scene2 = 
-    [SerializeField] GameObject BlankPanel;
-    [SerializeField] GameObject LoginPanel;
-    [SerializeField] GameObject SetPhoneNumberPanel;
-    [SerializeField] GameObject SetPasswordPanel;
-    [SerializeField] GameObject SetProfileInfoPanel;
-    [SerializeField] GameObject SelectPrintersPanel;
+    //Script references =    
+    [SerializeField] Scene2Backend Scene2BackendScript;
+
+    [SerializeField] public HomePage     HomePageScript;
+    [SerializeField] public ControlPanel ControlPanelScript;
+
+    [SerializeField] Notification_Manager Notification_ManagerScript;
+
+
+
+    //All panels in Scene3
+    [SerializeField] GameObject OrdersPage;
+    
+
+
+
     [SerializeField] GameObject InvisiblePanel;
 
 
-    //Notification panel of Scene2 =
+
+
+    //Notification panel
     [SerializeField] GameObject MessagePanel;
     [SerializeField] public TMP_Text MessageText;
 
@@ -66,43 +38,38 @@ public class Scene2Manager : MonoBehaviour
 
 
 
-
-
-
-    public void Start()
+    private void Start()
     {
         DisableAllPanels();
-        EnableLoginPanel();
+
+        HomePageScript.StartHomePage();
     }
 
 
 
 
 
-    //Enabling & Disabling panels =
+
+
+
+
+    //Enabling & disabling panels =
     public void DisableAllPanels()
     {
-        DisableBlankPanel();
+        //Debug.Log("Scene3Manager.DisabledAllPanels()");
+
         DisableInvisiblePanel();
-
-        DisableLoginPanel();
-        DisableSetPhoneNumberPanel();
-        DisableSetPasswordPanel();
-        DisableSetProfileInfoPanel();
-        DisableSelectPrintersPanel();
-
         DisableMessagePanel();
+
+        DisableOrdersPage();
     }
 
 
-    public void EnableBlankPanel()
-    {
-        BlankPanel.SetActive(true);
-    }
-    public void DisableBlankPanel()
-    {
-        BlankPanel.SetActive(false);
-    }
+
+
+
+
+
     public void EnableInvisiblePanel()
     {
         InvisiblePanel.SetActive(true);
@@ -111,55 +78,34 @@ public class Scene2Manager : MonoBehaviour
     {
         InvisiblePanel.SetActive(false);
     }
-    
-
-    public void EnableLoginPanel()
-    {
-        LoginPanel.SetActive(true);
-    }
-    public void DisableLoginPanel()
-    {
-        LoginPanel.SetActive(false);
-    }
-    public void EnableSetPhoneNumberPanel()
-    {
-        SetPhoneNumberPanel.SetActive(true);
-    }
-    public void DisableSetPhoneNumberPanel()
-    {
-        SetPhoneNumberPanel.SetActive(false);
-    }
-    public void EnableSetPasswordPanel()
-    {
-        SetPasswordPanel.SetActive(true);
-    }
-    public void DisableSetPasswordPanel()
-    {
-        SetPasswordPanel.SetActive(false);
-    }
-    public void EnableSetProfileInfoPanel()
-    {
-        SetProfileInfoPanel.SetActive(true);
-    }
-    public void DisableSetProfileInfoPanel()
-    {
-        SetProfileInfoPanel.SetActive(false);
-    }
-    public void EnableSelectPrintersPanel()
-    {
-        SelectPrintersPanel.SetActive(true);
-    }
-    public void DisableSelectPrintersPanel()
-    {
-        SelectPrintersPanel.SetActive(false);
-    }
-
-
-    
 
 
 
-    //Used for notification type panel.
+
+
+
+
+
+    public void EnableOrdersPage()
+    {
+        OrdersPage.SetActive(true);
+    }
+    public void DisableOrdersPage()
+    {
+        OrdersPage.SetActive(false);
+    }
+
+
+
+
+
+
+
+
+
+
+
+    //Message Panel functions =
     private Coroutine MessagePanelCoroutine;
     public void EnableMessagePanel()
     {
@@ -188,5 +134,36 @@ public class Scene2Manager : MonoBehaviour
 
         MessagePanel.SetActive(false);
         MessagePanelCoroutine = null;
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    //This is a function which can be called from anywhere on Scene3, and is used to start the process of Notification generation.
+    public void GenerateNotification(Notification_Manager.NotificationType notificationType)
+    {
+        Notification_Details notification_Details = new Notification_Details(notificationType);
+        
+        Notification_ManagerScript.Enqueue(notification_Details);
+    }
+
+    //This is a function which can be called from anywhere on Scene3, and is used to start the process of Notification generation.
+    public void GenerateNotification(Notification_Manager.NotificationType notificationType, string NotificationMessage)
+    {
+        //Debug.Log("Custom Notification Message" + NotificationMessage);
+
+        Notification_Details notification_Details = new Notification_Details(notificationType, NotificationMessage);
+
+        Notification_ManagerScript.Enqueue(notification_Details);
     }
 }

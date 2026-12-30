@@ -3,7 +3,7 @@
 // (winspool.drv) directly. It replaces the old GET /printers2 server route, which only
 // worked while the backend ran on the stationery's own PC (it used PowerShell).
 //
-// Produces the same Scene2Backend.PrinterInfo objects as before:
+// Produces the same Scene1Backend.PrinterInfo objects as before:
 // name, status, isDefault, driverName, portName, PPM,
 // supportsColorPrinting, supportsDoubleSidedPrinting.
 //
@@ -42,9 +42,9 @@ public static class WindowsPrinterDiscovery
     // Returns the real (non-virtual, non-duplicate) printers installed on this computer.
     // Blocking call: it can take a moment with network printers, so call it from a
     // background thread (Task.Run), not directly from Update().
-    public static List<Scene2Backend.PrinterInfo> GetPrinters()
+    public static List<Scene1Backend.PrinterInfo> GetPrinters()
     {
-        List<Scene2Backend.PrinterInfo> Result = new List<Scene2Backend.PrinterInfo>();
+        List<Scene1Backend.PrinterInfo> Result = new List<Scene1Backend.PrinterInfo>();
 
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
         string DefaultPrinter = GetDefaultPrinterName();
@@ -64,7 +64,7 @@ public static class WindowsPrinterDiscovery
             if (!SeenPrinters.Add(DuplicateKey))
                 continue;
 
-            Scene2Backend.PrinterInfo Info = new Scene2Backend.PrinterInfo();
+            Scene1Backend.PrinterInfo Info = new Scene1Backend.PrinterInfo();
 
             Info.name = Raw.Name;
             Info.status = StatusToText(Raw.Status);

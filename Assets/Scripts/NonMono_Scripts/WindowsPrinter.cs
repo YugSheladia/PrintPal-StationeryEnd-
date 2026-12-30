@@ -86,15 +86,6 @@ public static class WindowsPrinter
 
         try
         {
-            if (!File.Exists(SumatraPath))
-            {
-                Result.Success = false;
-                Result.Message =
-                    "SumatraPDF.exe not found.";
-
-                return Result;
-            }
-
             if
             (
                 !File.Exists
@@ -111,15 +102,38 @@ public static class WindowsPrinter
             }
 
 
+            //A PDFPathOverride is always the merged PDF, which already contains the copies.
+            bool CopiesAreInPDF =
+                !string.IsNullOrEmpty(PDFPathOverride);
+
+
+            //First choice: PDFium draws the pages straight onto the printer ( no other program involved ).
+            //It returns false when it did not handle the job ( unsupported settings, pdfium.dll missing ) - then SumatraPDF is used, as before.
+            PrintResult PdfiumResult;
+
+            if (PdfiumPrinter.TryPrint(Document, Printer, PDFPath, CopiesAreInPDF, out PdfiumResult))
+            {
+                return PdfiumResult;
+            }
+
+
+            if (!File.Exists(SumatraPath))
+            {
+                Result.Success = false;
+                Result.Message =
+                    "SumatraPDF.exe not found.";
+
+                return Result;
+            }
+
+
             string Arguments =
                 SumatraArguments.Build
                 (
                     Document,
                     Printer,
                     PDFPath,
-
-                    //A PDFPathOverride is always the merged PDF, which already contains the copies.
-                    !string.IsNullOrEmpty(PDFPathOverride)
+                    CopiesAreInPDF
                 );
 
 
@@ -161,17 +175,24 @@ public static class WindowsPrinter
 
             try
             {
-                if (!File.Exists(SumatraPath))
-                {
-                    Result.Success = false;
-                    Result.Message = "SumatraPDF.exe not found.";
-                    return Result;
-                }
-
                 if (!File.Exists(HeaderPDFPath))
                 {
                     Result.Success = false;
                     Result.Message = "Header PDF file not found.";
+                    return Result;
+                }
+
+                PrintResult PdfiumResult;
+
+                if (PdfiumPrinter.TryPrintHeader(HeaderPDFPath, Printer, out PdfiumResult))
+                {
+                    return PdfiumResult;
+                }
+
+                if (!File.Exists(SumatraPath))
+                {
+                    Result.Success = false;
+                    Result.Message = "SumatraPDF.exe not found.";
                     return Result;
                 }
 

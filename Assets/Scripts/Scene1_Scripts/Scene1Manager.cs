@@ -1,7 +1,48 @@
-//namespace = 
-using UnityEngine;
+//namespaces = 
+using System;
 using System.Collections;
-using UnityEngine.SceneManagement;
+using System.Runtime.InteropServices;
+using TMPro;
+using UnityEngine;
+
+
+
+
+
+//A class used to store info about a stationery.
+[System.Serializable]
+public class StationeryInfo
+{
+    public int    StationeryID;
+
+    public string PhoneNumber;
+    public string Password;
+
+    public string StationeryName;
+    public string StationeryLocation;
+    public string UPINumber;
+    public string Email;
+
+    //public bool AutomaticPrinting = false;
+
+    public bool IsOperational;
+
+    public StationeryInfo() { }
+
+    public void PrintStationeryDetails()
+    {
+        Debug.Log("StationeryID             = " + StationeryID          +
+                  "\nPhone Number           = " + PhoneNumber           +
+                  "\nPassword               = " + Password              +
+                  "\nStationery Name        = " + StationeryName        +
+                  "\nStationery Location    = " + StationeryLocation    +
+                  "\nUPI Number             = " + UPINumber             + 
+                  "\nEmail                  = " + Email                 +
+                  "\nIsOperational          = " + IsOperational);
+    }
+}
+
+
 
 
 
@@ -9,36 +50,42 @@ using UnityEngine.SceneManagement;
 
 public class Scene1Manager : MonoBehaviour
 {
-    //Panels of Scene1 =
-    [SerializeField] private GameObject BlankPanel;
-    [SerializeField] private GameObject LoadingScreenPanel;
-
-    //Delay = used to create a make believe loading screen.
-    [SerializeField] private float Delay = 5f;
-
-
-    
-
+    //Panels of Scene2 = 
+    [SerializeField] GameObject BlankPanel;
+    [SerializeField] GameObject LoginPanel;
+    [SerializeField] GameObject SetPhoneNumberPanel;
+    [SerializeField] GameObject SetPasswordPanel;
+    [SerializeField] GameObject SetProfileInfoPanel;
+    [SerializeField] GameObject SelectPrintersPanel;
+    [SerializeField] GameObject InvisiblePanel;
 
 
+    //Notification panel of Scene2 =
+    [SerializeField] GameObject MessagePanel;
+    [SerializeField] public TMP_Text MessageText;
 
-    private void Start()
+
+
+
+
+
+
+    //To minimize the window -
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetActiveWindow();
+
+
+
+
+
+    public void Start()
     {
         DisableAllPanels();
-        EnableLoadingScreen();
-
-        StartCoroutine(LoadScene2AfterDelay());
+        EnableLoginPanel();
     }
-
-    //LoadSceneAfterDelay() = Waits for Delay seconds, & switches from Scene1 -> Scene2.
-    IEnumerator LoadScene2AfterDelay()
-    {
-        yield return new WaitForSeconds(Delay);
-
-        SceneManager.LoadScene("Scene2_SetupProfileInfo");
-    }
-
-
 
 
 
@@ -48,22 +95,127 @@ public class Scene1Manager : MonoBehaviour
     public void DisableAllPanels()
     {
         DisableBlankPanel();
-        DisableLoadingScreen();
+        DisableInvisiblePanel();
+
+        DisableLoginPanel();
+        DisableSetPhoneNumberPanel();
+        DisableSetPasswordPanel();
+        DisableSetProfileInfoPanel();
+        DisableSelectPrintersPanel();
+
+        DisableMessagePanel();
     }
+
+
     public void EnableBlankPanel()
     {
         BlankPanel.SetActive(true);
     }
     public void DisableBlankPanel()
     {
-        BlankPanel?.SetActive(false);
+        BlankPanel.SetActive(false);
     }
-    public void EnableLoadingScreen()
+    public void EnableInvisiblePanel()
     {
-        LoadingScreenPanel.SetActive(true);
+        InvisiblePanel.SetActive(true);
     }
-    public void DisableLoadingScreen()
+    public void DisableInvisiblePanel()
     {
-        LoadingScreenPanel.SetActive(false);
+        InvisiblePanel.SetActive(false);
+    }
+    
+
+    public void EnableLoginPanel()
+    {
+        LoginPanel.SetActive(true);
+    }
+    public void DisableLoginPanel()
+    {
+        LoginPanel.SetActive(false);
+    }
+    public void EnableSetPhoneNumberPanel()
+    {
+        SetPhoneNumberPanel.SetActive(true);
+    }
+    public void DisableSetPhoneNumberPanel()
+    {
+        SetPhoneNumberPanel.SetActive(false);
+    }
+    public void EnableSetPasswordPanel()
+    {
+        SetPasswordPanel.SetActive(true);
+    }
+    public void DisableSetPasswordPanel()
+    {
+        SetPasswordPanel.SetActive(false);
+    }
+    public void EnableSetProfileInfoPanel()
+    {
+        SetProfileInfoPanel.SetActive(true);
+    }
+    public void DisableSetProfileInfoPanel()
+    {
+        SetProfileInfoPanel.SetActive(false);
+    }
+    public void EnableSelectPrintersPanel()
+    {
+        SelectPrintersPanel.SetActive(true);
+    }
+    public void DisableSelectPrintersPanel()
+    {
+        SelectPrintersPanel.SetActive(false);
+    }
+
+
+    
+
+
+
+    //Used for notification type panel.
+    private Coroutine MessagePanelCoroutine;
+    public void EnableMessagePanel()
+    {
+        if (MessagePanelCoroutine != null)
+        {
+            StopCoroutine(MessagePanelCoroutine);
+        }
+
+        MessagePanel.SetActive(true);
+
+        MessagePanelCoroutine = StartCoroutine(CoroutineMessagePanelHandler());
+    }
+    public void DisableMessagePanel()
+    {
+        if (MessagePanelCoroutine != null)
+        {
+            StopCoroutine(MessagePanelCoroutine);
+            MessagePanelCoroutine = null;
+        }
+
+        MessagePanel.SetActive(false);
+    }
+    IEnumerator CoroutineMessagePanelHandler()
+    {
+        yield return new WaitForSeconds(5);
+
+        MessagePanel.SetActive(false);
+        MessagePanelCoroutine = null;
+    }
+
+
+
+
+
+
+    //Close the Unity Application -
+    public void ClickedCloseApplication_Button()
+    {
+        Application.Quit();
+    }
+
+    //Minimize the Unity Application -
+    public void ClickedMinimizeWindow_Button()
+    {
+        ShowWindow(GetActiveWindow(), 6);
     }
 }
